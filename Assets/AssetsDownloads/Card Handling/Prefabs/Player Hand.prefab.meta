@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: f8629d3cd2386d4439e8dc6e272a2e40
+PrefabImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 353314
+  packageName: Card Handling - UI System
+  packageVersion: 1.0
+  assetPath: Assets/Card Handling/Prefabs/Player Hand.prefab
+  uploadId: 844284

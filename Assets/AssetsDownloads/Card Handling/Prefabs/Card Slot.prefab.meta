@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 1b48dbbaf5ad184488f43d383e965a8f
+PrefabImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 353314
+  packageName: Card Handling - UI System
+  packageVersion: 1.0
+  assetPath: Assets/Card Handling/Prefabs/Card Slot.prefab
+  uploadId: 844284

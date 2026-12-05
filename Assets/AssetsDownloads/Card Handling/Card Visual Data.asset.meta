@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 01d678a63f6c8c548b7965059f3fefa1
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 11400000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 353314
+  packageName: Card Handling - UI System
+  packageVersion: 1.0
+  assetPath: Assets/Card Handling/Card Visual Data.asset
+  uploadId: 844284

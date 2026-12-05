@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/AssetsDownloads/ScrollStage/Extenstions/Simple Sidescroll1/DemoScene/DemoScene_AdaptiveView.unity
+    guid: 64b86958a502f468490d8e00c9ad2ba8
+  - enabled: 1
     path: Assets/Scenes/MainScene.unity
     guid: 8c9cfa26abfee488c85f1582747f6a02
   m_configObjects:
