@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace LayerLab
 {
@@ -11,7 +12,6 @@ public sealed class DemoControl : MonoBehaviour
     private const float ReferenceUiWidth = 1280f;
     private const float ReferenceUiHeight = 720f;
     private const int MaxVisibleMapButtons = 19;
-    private const KeyCode ToggleUiKey = KeyCode.H;
     private const string ToggleUiHint = "H: Hide UI";
     private const string MapSwitchHint = "Left/Right Arrow or A/D: Change Map";
 
@@ -68,16 +68,22 @@ public sealed class DemoControl : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetKeyDown(ToggleUiKey))
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == null)
+        {
+            return;
+        }
+
+        if (keyboard.hKey.wasPressedThisFrame)
         {
             showUi = !showUi;
         }
 
-        if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A))
+        if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame)
         {
             LoadAdjacentMap(-1);
         }
-        else if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D))
+        else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame)
         {
             LoadAdjacentMap(1);
         }
@@ -306,7 +312,7 @@ public sealed class DemoControl : MonoBehaviour
             return null;
         }
 
-        Transform[] transforms = FindObjectsOfType<Transform>(true);
+        Transform[] transforms = FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.InstanceID);
         for (int i = 0; i < transforms.Length; i++)
         {
             Transform target = transforms[i];
@@ -385,7 +391,7 @@ public sealed class DemoControl : MonoBehaviour
     {
         if (characterMover == null)
         {
-            characterMover = FindObjectOfType<SampleCharacterMover>();
+            characterMover = FindFirstObjectByType<SampleCharacterMover>();
         }
 
         if (character == null && characterMover != null)
