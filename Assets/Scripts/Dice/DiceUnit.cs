@@ -45,16 +45,17 @@ namespace ProjectD.DicePlacement
         public bool IsDying => dying && isActiveAndEnabled;
         public bool IsCombatReady => IsAlive && data != null && hasFace;
 
-        public Rect GetPlacementBoundsAt(Vector3 worldPosition)
+        public Rect GetPlacementBoundsAt(Vector3 worldPosition, Sprite faceSprite = null)
         {
             SpriteRenderer renderer = body != null ? body : GetComponent<SpriteRenderer>();
-            if (renderer == null || renderer.sprite == null)
+            Sprite sprite = faceSprite != null ? faceSprite : (renderer != null ? renderer.sprite : null);
+            if (renderer == null || sprite == null)
                 return default;
 
             Vector3 scale = body != null ? restScale : transform.localScale;
             if (transform.parent != null)
                 scale = Vector3.Scale(scale, transform.parent.lossyScale);
-            Bounds spriteBounds = renderer.sprite.bounds;
+            Bounds spriteBounds = sprite.bounds;
             Vector3 center = worldPosition + transform.rotation * Vector3.Scale(spriteBounds.center, scale);
             Vector3 xAxis = transform.rotation * new Vector3(spriteBounds.extents.x * Mathf.Abs(scale.x), 0f, 0f);
             Vector3 yAxis = transform.rotation * new Vector3(0f, spriteBounds.extents.y * Mathf.Abs(scale.y), 0f);
@@ -110,8 +111,20 @@ namespace ProjectD.DicePlacement
 
         public void Summon()
         {
-            if (data == null || !data.HasAllFaces() || !SetFace(Random.Range(1, 7)))
-                throw new System.InvalidOperationException("Dice data must define all six faces before summoning.");
+            Summon(data, initialPips);
+        }
+
+        // The shop passes its already chosen definition and face; no second roll happens here.
+        public void Summon(DiceData definition, int pips)
+        {
+            if (definition == null || !definition.TryGetFace(pips, out _))
+                throw new System.InvalidOperationException("The selected dice definition must contain a valid face before summoning.");
+
+            data = definition;
+            CurrentHealth = data.MaxHealth;
+            dying = false;
+            if (!SetFace(pips))
+                throw new System.InvalidOperationException("The selected dice face is invalid.");
 
             if (summonRoutine != null)
                 StopCoroutine(summonRoutine);

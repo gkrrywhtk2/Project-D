@@ -35,11 +35,22 @@ namespace ProjectD.DicePlacement
 
         public bool TryGetPreviewSize(Vector3 worldPosition, out Vector2 size)
         {
-            size = default;
-            if (diceUnitPrefab == null)
-                return false;
+            return TryGetPreviewSize(worldPosition, diceUnitPrefab, null, 0, out size);
+        }
 
-            Rect bounds = diceUnitPrefab.GetPlacementBoundsAt(worldPosition);
+        public bool TryGetPreviewSize(Vector3 worldPosition, DiceUnit prefab, DiceData data, int pips, out Vector2 size)
+        {
+            size = default;
+            if (prefab == null)
+                return false;
+            Sprite sprite = null;
+            if (data != null)
+            {
+                if (!data.TryGetFace(pips, out DiceFaceData face))
+                    return false;
+                sprite = face.sprite;
+            }
+            Rect bounds = prefab.GetPlacementBoundsAt(worldPosition, sprite);
             if (bounds.width <= 0f || bounds.height <= 0f)
                 return false;
 
@@ -49,11 +60,24 @@ namespace ProjectD.DicePlacement
 
         public bool CanPlaceAt(Vector3 worldPosition)
         {
-            if (sceneCamera == null || diceUnitPrefab == null || diceUnitPrefab.Data == null ||
-                !diceUnitPrefab.Data.HasAllFaces() || topY <= bottomY)
+            return diceUnitPrefab != null && diceUnitPrefab.Data != null && diceUnitPrefab.Data.HasAllFaces() &&
+                CanPlaceBounds(worldPosition, diceUnitPrefab, null);
+        }
+
+        public bool CanPlaceAt(Vector3 worldPosition, DiceUnit prefab, DiceData data, int pips)
+        {
+            if (prefab == null || data == null || !data.TryGetFace(pips, out DiceFaceData face))
                 return false;
 
-            Rect candidate = diceUnitPrefab.GetPlacementBoundsAt(worldPosition);
+            return CanPlaceBounds(worldPosition, prefab, face.sprite);
+        }
+
+        private bool CanPlaceBounds(Vector3 worldPosition, DiceUnit prefab, Sprite sprite)
+        {
+            if (sceneCamera == null || prefab == null || topY <= bottomY)
+                return false;
+
+            Rect candidate = prefab.GetPlacementBoundsAt(worldPosition, sprite);
             if (candidate.width <= 0f || candidate.height <= 0f ||
                 candidate.yMin < bottomY || candidate.yMax > topY)
                 return false;
@@ -94,6 +118,31 @@ namespace ProjectD.DicePlacement
             {
                 if (unit != null)
                     Destroy(unit.gameObject);
+                Debug.LogException(exception, this);
+                return false;
+            }
+        }
+
+        public bool TrySummonAt(Vector3 worldPosition, DiceUnit prefab, DiceData data, int pips, out DiceUnit unit)
+        {
+            unit = null;
+            if (!CanPlaceAt(worldPosition, prefab, data, pips))
+                return false;
+
+            try
+            {
+                unit = Instantiate(prefab, worldPosition, prefab.transform.rotation, summonedDiceParent);
+                unit.Summon(data, pips);
+                return true;
+            }
+            catch (System.Exception exception)
+            {
+                if (unit != null)
+                {
+                    unit.gameObject.SetActive(false);
+                    Destroy(unit.gameObject);
+                    unit = null;
+                }
                 Debug.LogException(exception, this);
                 return false;
             }
