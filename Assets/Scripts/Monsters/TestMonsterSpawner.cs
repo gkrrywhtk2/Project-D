@@ -24,6 +24,12 @@ namespace ProjectD.Monsters
 
             MonsterUnit prefab = monsterData.Prefab;
             MonsterUnit monster = Instantiate(prefab, new Vector3(0f, 0f, spawnZ), prefab.transform.rotation);
+            if (!monster.Initialize(monsterData))
+            {
+                Debug.LogWarning("Could not initialize the monster with the selected data.", monster);
+                Destroy(monster.gameObject);
+                return;
+            }
             monster.transform.localScale = prefab.transform.localScale * Mathf.Max(0.01f, scaleMultiplier);
             BoxCollider2D hitbox = monster.Hitbox != null ? monster.Hitbox.Collider : null;
             if (hitbox == null || !hitbox.isActiveAndEnabled)

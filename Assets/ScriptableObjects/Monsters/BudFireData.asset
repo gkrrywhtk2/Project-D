@@ -13,10 +13,16 @@ MonoBehaviour:
   m_Name: BudFireData
   m_EditorClassIdentifier: Assembly-CSharp::ProjectD.Monsters.MonsterData
   monsterName: Bud Fire
-  prefab: {fileID: 6137259557542609530, guid: d7d117b9147464165b4968166c4dbfb3, type: 3}
+  prefab: {fileID: 4603103112520489373, guid: 3e2446be0e9054b638f74854257c0396, type: 3}
+  visualPrefab: {fileID: 966642935848207410, guid: 98aa1099a03998a459993b2dd6ca19a4, type: 3}
+  enableVisualAnimationEvents: 0
+  visualOffset: {x: 0, y: 0, z: 0}
+  visualScale: {x: 1, y: 1, z: 1}
+  hitboxOffset: {x: 0.06500006, y: 0.90999997}
+  hitboxSize: {x: 1.48, y: 2.01}
   maxHealth: 100
   moveSpeed: 2
   detectionRange: 6
   attackDamage: 1
-  attackSpeed: 1
+  attackSpeed: 0.8450705
   attackHitMoment: 0.42253524

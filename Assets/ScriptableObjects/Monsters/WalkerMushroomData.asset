@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75121338aa468468aae245698bfedbb9, type: 3}
+  m_Name: WalkerMushroomData
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectD.Monsters.MonsterData
+  monsterName: Walker Mushroom
+  prefab: {fileID: 4603103112520489373, guid: 3e2446be0e9054b638f74854257c0396, type: 3}
+  visualPrefab: {fileID: 7181800864280875092, guid: 5199f7f24931ec249be66cc4e940a24d, type: 3}
+  enableVisualAnimationEvents: 0
+  visualOffset: {x: 0, y: 0, z: 0}
+  visualScale: {x: 1, y: 1, z: 1}
+  hitboxOffset: {x: 0.13499975, y: 1.0600001}
+  hitboxSize: {x: 2.24, y: 2.55}
+  maxHealth: 100
+  moveSpeed: 2
+  detectionRange: 6
+  attackDamage: 1
+  attackSpeed: 0.8450705
+  attackHitMoment: 0.42253524

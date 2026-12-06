@@ -33,6 +33,7 @@ namespace ProjectD.Shop
         [SerializeField] private Image xpFill;
         [SerializeField] private TMP_Text goldText;
         [SerializeField] private TMP_Text[] rarityProbabilityTexts;
+        [SerializeField] private Image[] rarityProbabilityMarks;
         [SerializeField] private Button xpButton;
         [SerializeField] private Button refreshButton;
         [SerializeField] private TMP_Text xpCostText;
@@ -331,7 +332,11 @@ namespace ProjectD.Shop
                     if (rarityProbabilityTexts[i] != null)
                     {
                         rarityProbabilityTexts[i].text = (config.RarityProbability((ShopRarity)i) * 100d).ToString("0.#") + "%";
-                        rarityProbabilityTexts[i].color = config.GetColor((ShopRarity)i);
+                        Color rarityColor = config.GetColor((ShopRarity)i);
+                        if (rarityProbabilityMarks != null && i < rarityProbabilityMarks.Length && rarityProbabilityMarks[i] != null)
+                            rarityProbabilityMarks[i].color = rarityColor;
+                        else
+                            rarityProbabilityTexts[i].color = rarityColor;
                     }
         }
         private void OnBuyXp() { TryBuyExperience(); }

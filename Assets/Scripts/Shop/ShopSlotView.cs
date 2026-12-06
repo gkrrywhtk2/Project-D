@@ -21,6 +21,12 @@ namespace ProjectD.Shop
         [SerializeField] private GameObject offerContent;
         [SerializeField] private GameObject emptyContent;
         [SerializeField] private CanvasGroup visualGroup;
+        [Header("Card Finish")]
+        [SerializeField] private Color artworkTint = new Color32(227, 236, 222, 255);
+        [SerializeField, Range(0f, 1f)] private float artworkRarityBlend = 0.29f;
+        [SerializeField] private Color nameplateTint = new Color32(32, 60, 54, 255);
+        [SerializeField, Range(0f, 1f)] private float nameplateRarityBlend = 0.30f;
+        [SerializeField] private Color emptyBorder = new Color32(70, 106, 88, 255);
         [Header("Hover Color")]
         [SerializeField] private Color hoverColor = new Color(0.84f, 0.92f, 0.89f, 1f);
         [SerializeField, Min(0f)] private float hoverFadeDuration = 0.12f;
@@ -56,16 +62,16 @@ namespace ProjectD.Shop
             hasOffer = visible;
             if (offerContent != null) offerContent.SetActive(visible);
             if (emptyContent != null) emptyContent.SetActive(!visible);
-            if (rarityBorder != null) rarityBorder.color = visible ? color : new Color(0.15f, 0.23f, 0.23f, 1f);
+            if (rarityBorder != null) rarityBorder.color = visible ? color : emptyBorder;
             if (!visible) return;
 
             offer.Data.TryGetFace(offer.Pips, out DiceFaceData face);
             if (diceFace != null) diceFace.sprite = face.sprite;
             if (diceName != null) diceName.text = offer.Data.DiceName;
             if (price != null) price.text = offer.Price.ToString();
-            if (pipLabel != null) pipLabel.text = offer.Pips + " PIP";
-            if (nameplate != null) nameplate.color = Color.Lerp(new Color(0.035f, 0.27f, 0.22f), color, 0.48f);
-            if (artworkBackground != null) artworkBackground.color = Color.Lerp(new Color(0.34f, 0.72f, 0.57f), color, 0.12f);
+            if (pipLabel != null) pipLabel.SetText(offer.Pips == 1 ? "{0} PIP" : "{0} PIPS", offer.Pips);
+            if (nameplate != null) nameplate.color = Color.Lerp(nameplateTint, color, nameplateRarityBlend);
+            if (artworkBackground != null) artworkBackground.color = Color.Lerp(artworkTint, color, artworkRarityBlend);
         }
 
         public void SetSourceDragging(bool active)
