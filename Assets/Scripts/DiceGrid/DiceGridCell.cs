@@ -19,7 +19,10 @@ namespace ProjectD.DicePlacement
         [SerializeField] private Color invalidColor = new Color(1f, 0.20f, 0.20f, 1f);
         [SerializeField, Range(0f, 1f)] private float highlightOpacity = 0.3f;
 
-        public bool IsOccupied { get; private set; }
+        private bool occupiedBySceneMarker;
+        private DiceUnit occupyingUnit;
+
+        public bool IsOccupied => occupiedBySceneMarker || occupyingUnit != null;
 
         private void Awake()
         {
@@ -36,7 +39,22 @@ namespace ProjectD.DicePlacement
 
         public void SetOccupied(bool occupied)
         {
-            IsOccupied = occupied;
+            occupiedBySceneMarker = occupied;
+        }
+
+        public bool TryOccupy(DiceUnit unit)
+        {
+            if (unit == null || IsOccupied)
+                return false;
+
+            occupyingUnit = unit;
+            return true;
+        }
+
+        public void Release(DiceUnit unit)
+        {
+            if (ReferenceEquals(occupyingUnit, unit))
+                occupyingUnit = null;
         }
 
         public void SetPreview(bool visible, float pulse, DiceGridCellPreview state)

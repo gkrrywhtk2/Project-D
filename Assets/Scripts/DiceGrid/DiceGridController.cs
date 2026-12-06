@@ -10,8 +10,10 @@ namespace ProjectD.DicePlacement
         [SerializeField] private int rows = 3;
         [SerializeField] private Vector2 cellSpacing = new Vector2(1.57994f, 1.61f);
         [SerializeField, Min(0.1f)] private float pulsePeriod = 2f;
-        [Tooltip("Temporary scene dice that mark occupied cells until real placement is implemented.")]
+        [Tooltip("Scene dice that already occupy grid cells at the start.")]
         [SerializeField] private Transform[] initialOccupiedObjects;
+        [SerializeField] private DiceUnit diceUnitPrefab;
+        [SerializeField] private Transform summonedDiceParent;
 
         private bool previewVisible;
         private Vector2 pointerScreenPosition;
@@ -59,6 +61,42 @@ namespace ProjectD.DicePlacement
             rows = rowCount;
             cellSpacing = spacing;
             initialOccupiedObjects = occupiedObjects;
+        }
+
+        public void ConfigureDiceSpawning(DiceUnit prefab, Transform parent)
+        {
+            diceUnitPrefab = prefab;
+            summonedDiceParent = parent;
+        }
+
+        public bool TrySummonDice(DiceGridCell cell)
+        {
+            if (cell == null || cell.IsOccupied || diceUnitPrefab == null || cells == null ||
+                System.Array.IndexOf(cells, cell) < 0)
+                return false;
+
+            DiceUnit unit = null;
+            try
+            {
+                unit = Instantiate(diceUnitPrefab, cell.transform.position, transform.rotation, summonedDiceParent);
+                if (!cell.TryOccupy(unit))
+                {
+                    if (unit != null)
+                        Destroy(unit.gameObject);
+                    return false;
+                }
+
+                unit.SummonInto(cell);
+                return true;
+            }
+            catch (System.Exception exception)
+            {
+                cell.Release(unit);
+                if (unit != null)
+                    Destroy(unit.gameObject);
+                Debug.LogException(exception, this);
+                return false;
+            }
         }
 
         public void BeginPreview(Vector2 screenPosition)

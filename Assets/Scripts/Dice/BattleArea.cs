@@ -1,0 +1,102 @@
+using UnityEngine;
+
+namespace ProjectD.DicePlacement
+{
+    public sealed class BattleArea : MonoBehaviour
+    {
+        [SerializeField] private Camera sceneCamera;
+        [SerializeField] private DiceUnit diceUnitPrefab;
+        [SerializeField] private Transform summonedDiceParent;
+        [SerializeField] private float bottomY = -4.65f;
+        [SerializeField] private float topY = 2.1f;
+        [SerializeField] private float playPlaneZ;
+        [SerializeField] private Color validColor = new Color(0.64f, 1f, 0.2f, 1f);
+        [SerializeField] private Color invalidColor = new Color(1f, 0.2f, 0.2f, 1f);
+
+        public Color ValidColor => validColor;
+        public Color InvalidColor => invalidColor;
+        public float BottomY => bottomY;
+        public float TopY => topY;
+
+        public bool TryGetWorldPositionAtScreen(Vector2 screenPosition, out Vector3 worldPosition)
+        {
+            worldPosition = default;
+            if (sceneCamera == null)
+                return false;
+
+            Ray ray = sceneCamera.ScreenPointToRay(screenPosition);
+            Plane plane = new Plane(Vector3.forward, new Vector3(0f, 0f, playPlaneZ));
+            if (!plane.Raycast(ray, out float distance))
+                return false;
+
+            worldPosition = ray.GetPoint(distance);
+            return true;
+        }
+
+        public bool TryGetPreviewSize(Vector3 worldPosition, out Vector2 size)
+        {
+            size = default;
+            if (diceUnitPrefab == null)
+                return false;
+
+            Rect bounds = diceUnitPrefab.GetPlacementBoundsAt(worldPosition);
+            if (bounds.width <= 0f || bounds.height <= 0f)
+                return false;
+
+            size = bounds.size;
+            return true;
+        }
+
+        public bool CanPlaceAt(Vector3 worldPosition)
+        {
+            if (sceneCamera == null || diceUnitPrefab == null || diceUnitPrefab.Data == null ||
+                !diceUnitPrefab.Data.HasAllFaces() || topY <= bottomY)
+                return false;
+
+            Rect candidate = diceUnitPrefab.GetPlacementBoundsAt(worldPosition);
+            if (candidate.width <= 0f || candidate.height <= 0f ||
+                candidate.yMin < bottomY || candidate.yMax > topY)
+                return false;
+
+            Vector3 lowerLeft = sceneCamera.WorldToViewportPoint(new Vector3(candidate.xMin, candidate.yMin, playPlaneZ));
+            Vector3 upperRight = sceneCamera.WorldToViewportPoint(new Vector3(candidate.xMax, candidate.yMax, playPlaneZ));
+            if (lowerLeft.z <= 0f || upperRight.z <= 0f || lowerLeft.x < 0f || upperRight.x > 1f ||
+                lowerLeft.y < 0f || upperRight.y > 1f)
+                return false;
+
+            foreach (DiceUnit dice in DiceUnit.ActiveDice)
+            {
+                if (dice != null && dice.gameObject.activeInHierarchy &&
+                    candidate.Overlaps(dice.GetPlacementBoundsAt(dice.transform.position)))
+                    return false;
+            }
+            return true;
+        }
+
+        public bool TrySummonAtScreen(Vector2 screenPosition)
+        {
+            return TryGetWorldPositionAtScreen(screenPosition, out Vector3 worldPosition) && TrySummonAt(worldPosition);
+        }
+
+        public bool TrySummonAt(Vector3 worldPosition)
+        {
+            if (!CanPlaceAt(worldPosition))
+                return false;
+
+            DiceUnit unit = null;
+            try
+            {
+                unit = Instantiate(diceUnitPrefab, worldPosition, diceUnitPrefab.transform.rotation, summonedDiceParent);
+                unit.Summon();
+                return true;
+            }
+            catch (System.Exception exception)
+            {
+                if (unit != null)
+                    Destroy(unit.gameObject);
+                Debug.LogException(exception, this);
+                return false;
+            }
+        }
+    }
+}

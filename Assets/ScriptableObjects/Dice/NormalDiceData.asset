@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e9b183c9768c4a5b96945f2c66e797e, type: 3}
+  m_Name: NormalDiceData
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectD.DicePlacement.DiceData
+  diceName: Normal Dice
+  grade: Normal
+  targetPriority: 0
+  attackRange: 7.5
+  maxHealth: 3
+  faces:
+  - pips: 1
+    sprite: {fileID: 21300000, guid: 4baf69e6f0b2d4de1afb149f12405bba, type: 3}
+    damage: 10
+    cooldown: 1.5
+  - pips: 2
+    sprite: {fileID: 21300000, guid: 9cb700997e67548b4897f616fef13ff3, type: 3}
+    damage: 20
+    cooldown: 1.4
+  - pips: 3
+    sprite: {fileID: 21300000, guid: a0dcb4a124390478f928a98c21c16b47, type: 3}
+    damage: 30
+    cooldown: 1.3
+  - pips: 4
+    sprite: {fileID: 21300000, guid: 231e2b18fe96a49908443ab539c97c9c, type: 3}
+    damage: 40
+    cooldown: 1.2
+  - pips: 5
+    sprite: {fileID: 21300000, guid: 9c29d7913944c4013a83cce11604f1f1, type: 3}
+    damage: 50
+    cooldown: 1.1
+  - pips: 6
+    sprite: {fileID: 21300000, guid: 8126c87652adf42e4b51105258897f46, type: 3}
+    damage: 60
+    cooldown: 1
+  projectile: {fileID: 11400000, guid: 587f0541b8a3f44f88f8b15e08c5d3ba, type: 2}
+  attackSound: {fileID: 8300000, guid: a81587020426b40508fd6c5f87a65e5a, type: 3}
+  attackSoundVolume: 0.12

@@ -9,14 +9,20 @@ namespace ProjectD.Cards
         IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         [SerializeField, Min(0.1f)] private float movementSpeed = 12f;
+        [SerializeField, Range(0.1f, 1f)] private float minimumDragScale = 0.5f;
+        [SerializeField, Range(0f, 0.95f)] private float diceFadeStart = 0.62f;
 
         private RectTransform rect;
         private RectTransform parentRect;
         private CanvasGroup canvasGroup;
         private RectTransform anchor;
         private DiceHandController hand;
-        private DiceGridController grid;
+        private BattleArea battleArea;
         private Vector2 lastPointerPosition;
+        private Vector3 initialScale;
+        private float initialAlpha;
+        private float dragStartScreenY;
+        private float diceBlend;
         private int activePointerId;
         private bool holding;
         private bool dragging;
@@ -31,12 +37,14 @@ namespace ProjectD.Cards
             rect = (RectTransform)transform;
             parentRect = rect.parent as RectTransform;
             canvasGroup = GetComponent<CanvasGroup>();
+            initialScale = rect.localScale;
+            initialAlpha = canvasGroup.alpha;
         }
 
-        public void Initialize(DiceHandController owner, DiceGridController gridController, RectTransform targetAnchor)
+        public void Initialize(DiceHandController owner, BattleArea placementArea, RectTransform targetAnchor)
         {
             hand = owner;
-            grid = gridController;
+            battleArea = placementArea;
             anchor = targetAnchor;
         }
 
@@ -46,11 +54,15 @@ namespace ProjectD.Cards
             {
                 float amount = 1f - Mathf.Exp(-movementSpeed * Time.unscaledDeltaTime);
                 rect.position = Vector3.Lerp(rect.position, anchor.position, amount);
+                rect.localScale = Vector3.Lerp(rect.localScale, initialScale, amount);
             }
-            else if (holding && dragging && showingDice && hand != null && grid != null)
+            else if (holding && dragging && showingDice && hand != null && battleArea != null)
             {
-                grid.MovePreview(lastPointerPosition);
-                hand.ShowDicePreview(lastPointerPosition);
+                if (!hand.ShowDicePreview(lastPointerPosition, diceBlend))
+                {
+                    showingDice = false;
+                    canvasGroup.alpha = initialAlpha;
+                }
             }
         }
 
@@ -61,7 +73,7 @@ namespace ProjectD.Cards
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            if (holding || hand == null || grid == null || parentRect == null ||
+            if (holding || hand == null || battleArea == null || parentRect == null ||
                 eventData.button != PointerEventData.InputButton.Left || !hand.TryBeginDrag(this))
                 return;
 
@@ -69,8 +81,8 @@ namespace ProjectD.Cards
             dragging = false;
             activePointerId = eventData.pointerId;
             lastPointerPosition = eventData.position;
+            dragStartScreenY = eventData.position.y;
             canvasGroup.blocksRaycasts = false;
-            grid.BeginPreview(lastPointerPosition);
         }
 
         public void OnBeginDrag(PointerEventData eventData)
@@ -86,13 +98,9 @@ namespace ProjectD.Cards
 
             dragging = true;
             lastPointerPosition = eventData.position;
-            grid.MovePreview(lastPointerPosition);
-            showingDice = hand.ShouldShowDice(lastPointerPosition) && hand.ShowDicePreview(lastPointerPosition);
-            canvasGroup.alpha = showingDice ? 0f : 1f;
-            if (showingDice)
-                return;
-
-            hand.HideDicePreview();
+            float progress = hand.GetDiceTransformProgress(lastPointerPosition.y, dragStartScreenY);
+            float scale = Mathf.Lerp(1f, minimumDragScale, Mathf.SmoothStep(0f, 1f, progress));
+            rect.localScale = new Vector3(initialScale.x * scale, initialScale.y * scale, initialScale.z);
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parentRect, eventData.position,
                     eventData.pressEventCamera, out Vector2 localPointer))
             {
@@ -102,6 +110,13 @@ namespace ProjectD.Cards
                 position.y = localPointer.y - centerOffset.y;
                 rect.localPosition = position;
             }
+
+            float blend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(diceFadeStart, 1f, progress));
+            showingDice = blend > 0f && hand.ShowDicePreview(lastPointerPosition, blend);
+            diceBlend = showingDice ? blend : 0f;
+            canvasGroup.alpha = initialAlpha * (1f - diceBlend);
+            if (!showingDice)
+                hand.HideDicePreview();
         }
 
         public void OnPointerUp(PointerEventData eventData)
@@ -131,17 +146,14 @@ namespace ProjectD.Cards
         private void Finish(Vector2 screenPosition, bool allowConsume)
         {
             bool consume = false;
-            if (allowConsume && dragging && grid != null)
-            {
-                grid.MovePreview(screenPosition);
-                DiceGridCell cell = grid.HoveredCell;
-                consume = cell != null && !cell.IsOccupied;
-            }
+            if (allowConsume && dragging && battleArea != null)
+                consume = battleArea.TrySummonAtScreen(screenPosition);
 
             holding = false;
             dragging = false;
             showingDice = false;
-            canvasGroup.alpha = 1f;
+            diceBlend = 0f;
+            canvasGroup.alpha = initialAlpha;
             canvasGroup.blocksRaycasts = !consume;
             if (hand != null)
                 hand.FinishDrag(this, consume);

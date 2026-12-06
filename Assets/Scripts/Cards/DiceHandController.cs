@@ -11,18 +11,18 @@ namespace ProjectD.Cards
         [SerializeField] private RectTransform cardLayer;
         [SerializeField] private DiceHandCard cardPrefab;
         [SerializeField] private Button drawButton;
-        [SerializeField] private DiceGridController grid;
+        [SerializeField] private BattleArea battleArea;
         [SerializeField] private SpriteRenderer dicePreview;
         [SerializeField, Min(1)] private int maxCards = 10;
         [SerializeField] private Vector2 cardSize = new Vector2(210f, 250f);
         [SerializeField, Min(0f)] private float cardGap = 18f;
-        [SerializeField, Range(0f, 1f)] private float dicePreviewSize = 0.82f;
         [SerializeField, Range(0f, 1f)] private float transformScreenHeight = 0.30f;
 
         private readonly List<DiceHandCard> cards = new List<DiceHandCard>();
         private readonly List<RectTransform> anchors = new List<RectTransform>();
         private DiceHandCard activeCard;
         private float lastHandWidth = -1f;
+        private Color dicePreviewColor = Color.white;
 
         public int CardCount => cards.Count;
         public int MaxCards => maxCards;
@@ -33,6 +33,8 @@ namespace ProjectD.Cards
         {
             if (drawButton != null)
                 drawButton.onClick.AddListener(DrawCard);
+            if (dicePreview != null)
+                dicePreviewColor = dicePreview.color;
             HideDicePreview();
             UpdateDrawButton();
         }
@@ -50,19 +52,20 @@ namespace ProjectD.Cards
         }
 
         public void Configure(RectTransform area, RectTransform layer, DiceHandCard prefab, Button button,
-            DiceGridController gridController, SpriteRenderer preview)
+            BattleArea placementArea, SpriteRenderer preview)
         {
             handArea = area;
             cardLayer = layer;
             cardPrefab = prefab;
             drawButton = button;
-            grid = gridController;
+            battleArea = placementArea;
             dicePreview = preview;
+            dicePreviewColor = preview != null ? preview.color : Color.white;
         }
 
         public void DrawCard()
         {
-            if (cards.Count >= maxCards || handArea == null || cardLayer == null || cardPrefab == null || grid == null)
+            if (cards.Count >= maxCards || handArea == null || cardLayer == null || cardPrefab == null || battleArea == null)
                 return;
 
             GameObject anchorObject = new GameObject("Card Anchor", typeof(RectTransform));
@@ -74,7 +77,7 @@ namespace ProjectD.Cards
 
             DiceHandCard card = Instantiate(cardPrefab, cardLayer);
             card.name = "Normal Dice Card";
-            card.Initialize(this, grid, anchor);
+            card.Initialize(this, battleArea, anchor);
             if (drawButton != null && drawButton.transform is RectTransform buttonRect)
                 card.transform.position = buttonRect.TransformPoint(buttonRect.rect.center);
             cards.Add(card);
@@ -93,21 +96,26 @@ namespace ProjectD.Cards
             return true;
         }
 
-        public bool ShouldShowDice(Vector2 screenPosition)
+        public float GetDiceTransformProgress(float screenY, float startScreenY)
         {
-            return Screen.height > 0 && screenPosition.y >= Screen.height * transformScreenHeight;
+            if (Screen.height <= 0)
+                return 0f;
+
+            float endScreenY = Mathf.Max(Screen.height * transformScreenHeight,
+                startScreenY + Screen.height * 0.05f);
+            return Mathf.InverseLerp(startScreenY, endScreenY, screenY);
         }
 
-        public bool ShowDicePreview(Vector2 screenPosition)
+        public bool ShowDicePreview(Vector2 screenPosition, float opacity)
         {
-            if (dicePreview == null || dicePreview.sprite == null || grid == null ||
-                !grid.TryGetWorldPositionAtScreen(screenPosition, out Vector3 worldPosition))
+            if (dicePreview == null || dicePreview.sprite == null || battleArea == null ||
+                !battleArea.TryGetWorldPositionAtScreen(screenPosition, out Vector3 worldPosition) ||
+                !battleArea.TryGetPreviewSize(worldPosition, out Vector2 previewSize))
             {
                 HideDicePreview();
                 return false;
             }
 
-            Vector2 gridSpacing = grid.CellSpacing;
             Vector3 spriteSize = dicePreview.sprite.bounds.size;
             if (spriteSize.x <= 0f || spriteSize.y <= 0f)
             {
@@ -115,12 +123,13 @@ namespace ProjectD.Cards
                 return false;
             }
 
-            float localSize = Mathf.Min(gridSpacing.x / spriteSize.x, gridSpacing.y / spriteSize.y) * dicePreviewSize;
-            Vector3 worldScale = grid.transform.lossyScale;
-            dicePreview.transform.rotation = grid.transform.rotation;
-            dicePreview.transform.localScale = new Vector3(localSize * Mathf.Abs(worldScale.x),
-                localSize * Mathf.Abs(worldScale.y), 1f);
+            dicePreview.transform.rotation = Quaternion.identity;
+            dicePreview.transform.localScale = new Vector3(previewSize.x / spriteSize.x,
+                previewSize.y / spriteSize.y, 1f);
             dicePreview.transform.position = worldPosition;
+            Color color = battleArea.CanPlaceAt(worldPosition) ? battleArea.ValidColor : battleArea.InvalidColor;
+            color.a *= dicePreviewColor.a * Mathf.Clamp01(opacity);
+            dicePreview.color = color;
             dicePreview.enabled = true;
             return true;
         }
@@ -128,7 +137,10 @@ namespace ProjectD.Cards
         public void HideDicePreview()
         {
             if (dicePreview != null)
+            {
                 dicePreview.enabled = false;
+                dicePreview.color = dicePreviewColor;
+            }
         }
 
         public void FinishDrag(DiceHandCard card, bool consume)
@@ -138,8 +150,6 @@ namespace ProjectD.Cards
 
             activeCard = null;
             HideDicePreview();
-            if (grid != null)
-                grid.EndPreview();
 
             if (consume)
             {
