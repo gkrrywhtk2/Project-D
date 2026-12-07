@@ -18,8 +18,10 @@ namespace ProjectD.Shop
     {
         public ShopDiceType type;
         [Range(1, 6)] public int pips;
-        public ShopRarity rarity;
+        [HideInInspector] public ShopRarity rarity;
         [Min(0f)] public float weight;
+
+        public ShopRarity Rarity => type != null && type.DiceData != null ? type.DiceData.Rarity : rarity;
     }
 
     [CreateAssetMenu(fileName = "DiceShopConfig", menuName = "Project D/Shop/Shop Config")]
@@ -61,7 +63,7 @@ namespace ProjectD.Shop
         {
             return entry.type != null && entry.type.DiceData != null && entry.type.Prefab != null &&
                 entry.type.DiceData.TryGetFace(entry.pips, out _) &&
-                entry.type.TryGetPrice(entry.rarity, out _) &&
+                entry.type.TryGetPrice(entry.Rarity, out _) &&
                 entry.weight > 0f && !float.IsNaN(entry.weight) && !float.IsInfinity(entry.weight);
         }
 
@@ -80,7 +82,7 @@ namespace ProjectD.Shop
             if (total <= 0) return 0;
             double amount = 0;
             foreach (ShopCatalogEntry entry in entries)
-                if (entry.rarity == rarity && IsEligible(entry)) amount += entry.weight;
+                if (entry.Rarity == rarity && IsEligible(entry)) amount += entry.weight;
             return amount / total;
         }
 

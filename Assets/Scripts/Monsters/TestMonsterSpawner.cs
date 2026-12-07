@@ -14,6 +14,12 @@ namespace ProjectD.Monsters
         [SerializeField, Min(0f)] private float rightEdgeMargin = 1f;
         [SerializeField, Min(0.01f)] private float scaleMultiplier = 0.7f;
 
+        private void Start()
+        {
+            if (monsterData != null)
+                MonsterPool.Instance.Prewarm(monsterData);
+        }
+
         public void Spawn()
         {
             if (monsterData == null || monsterData.Prefab == null || sceneCamera == null || battleArea == null)
@@ -23,19 +29,19 @@ namespace ProjectD.Monsters
             }
 
             MonsterUnit prefab = monsterData.Prefab;
-            MonsterUnit monster = Instantiate(prefab, new Vector3(0f, 0f, spawnZ), prefab.transform.rotation);
-            if (!monster.Initialize(monsterData))
+            MonsterPool pool = MonsterPool.Instance;
+            Vector3 scale = prefab.transform.localScale * Mathf.Max(0.01f, scaleMultiplier);
+            if (!pool.TryRent(monsterData, new Vector3(0f, 0f, spawnZ), prefab.transform.rotation, scale,
+                out MonsterUnit monster))
             {
-                Debug.LogWarning("Could not initialize the monster with the selected data.", monster);
-                Destroy(monster.gameObject);
+                Debug.LogWarning("Could not obtain a monster with the selected data.", this);
                 return;
             }
-            monster.transform.localScale = prefab.transform.localScale * Mathf.Max(0.01f, scaleMultiplier);
             BoxCollider2D hitbox = monster.Hitbox != null ? monster.Hitbox.Collider : null;
             if (hitbox == null || !hitbox.isActiveAndEnabled)
             {
                 Debug.LogWarning("The monster prefab needs an enabled HITBOX with a BoxCollider2D.", monster);
-                Destroy(monster.gameObject);
+                pool.Return(monster);
                 return;
             }
 
@@ -46,7 +52,7 @@ namespace ProjectD.Monsters
             if (maxY < minY)
             {
                 Debug.LogWarning("The monster HITBOX does not fit inside the battle area's height.", monster);
-                Destroy(monster.gameObject);
+                pool.Return(monster);
                 return;
             }
 
@@ -58,7 +64,7 @@ namespace ProjectD.Monsters
             if (!playPlane.Raycast(rightEdgeRay, out float distance))
             {
                 Debug.LogWarning("Could not find the camera's right edge on the monster play plane.", this);
-                Destroy(monster.gameObject);
+                pool.Return(monster);
                 return;
             }
 
@@ -67,6 +73,7 @@ namespace ProjectD.Monsters
             spawnPosition.y = spawnY;
             spawnPosition.z = spawnZ;
             monster.transform.position = spawnPosition;
+            MonsterUnit.InvalidateDefenseSync();
         }
     }
 }

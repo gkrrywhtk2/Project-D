@@ -27,6 +27,9 @@ namespace ProjectD.Monsters
         [SerializeField, Min(0.01f)] private float attackSpeed = 1f;
         [Tooltip("The point in each attack animation at which damage is applied.")]
         [SerializeField, Range(0f, 1f)] private float attackHitMoment = 0.42f;
+        [Header("Pooling")]
+        [SerializeField, Min(0)] private int initialPoolSize = 4;
+        [SerializeField, Min(1)] private int maxRetained = 64;
 
         public string MonsterName => monsterName;
         public MonsterUnit Prefab => prefab;
@@ -42,5 +45,7 @@ namespace ProjectD.Monsters
         public float AttackDamage => Mathf.Max(0f, attackDamage);
         public float AttackSpeed => Mathf.Max(0.01f, attackSpeed);
         public float AttackHitMoment => Mathf.Clamp01(attackHitMoment);
+        public int InitialPoolSize => Mathf.Min(Mathf.Max(0, initialPoolSize), MaxRetained);
+        public int MaxRetained => Mathf.Max(1, maxRetained);
     }
 }

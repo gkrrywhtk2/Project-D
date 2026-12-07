@@ -26,3 +26,5 @@ MonoBehaviour:
   attackDamage: 1
   attackSpeed: 0.8450705
   attackHitMoment: 0.42253524
+  initialPoolSize: 4
+  maxRetained: 64

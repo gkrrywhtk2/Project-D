@@ -1,27 +1,30 @@
 using ProjectD.Monsters;
+using ProjectD.Gameplay;
 using UnityEngine;
 
 namespace ProjectD.Combat
 {
     [RequireComponent(typeof(SpriteRenderer))]
-    public sealed class Projectile : MonoBehaviour
+    public class Projectile : MonoBehaviour
     {
-        private ProjectilePool pool;
-        private ProjectileData data;
-        private MonsterUnit target;
-        private float damage;
-        private float elapsed;
-        private bool inFlight;
+        protected ProjectilePool pool;
+        protected ProjectileData data;
+        protected MonsterUnit target;
+        protected float damage;
+        protected float elapsed;
+        protected bool inFlight;
+        private uint targetLifeVersion;
 
         public bool IsInFlight => inFlight;
         public MonsterUnit Target => target;
 
-        internal void Launch(ProjectilePool owner, ProjectileData projectileData, Vector3 origin,
+        internal virtual void Launch(ProjectilePool owner, ProjectileData projectileData, Vector3 origin,
             MonsterUnit targetMonster, float shotDamage)
         {
             pool = owner;
             data = projectileData;
             target = targetMonster;
+            targetLifeVersion = targetMonster.LifeVersion;
             damage = shotDamage;
             elapsed = 0f;
             inFlight = true;
@@ -30,12 +33,13 @@ namespace ProjectD.Combat
             gameObject.SetActive(true);
         }
 
-        private void Update()
+        protected virtual void Update()
         {
-            if (!inFlight)
+            if (!inFlight || !GameSession.IsCombatRunning)
                 return;
 
-            if (target == null || !target.IsAlive || !target.isActiveAndEnabled)
+            if (target == null || !target.IsAlive || !target.isActiveAndEnabled ||
+                target.LifeVersion != targetLifeVersion)
             {
                 ReturnToPool();
                 return;
@@ -65,7 +69,7 @@ namespace ProjectD.Combat
             transform.position = Vector3.MoveTowards(transform.position, destination, step);
         }
 
-        private void ReturnToPool()
+        protected void ReturnToPool()
         {
             if (!inFlight)
                 return;
@@ -76,6 +80,7 @@ namespace ProjectD.Combat
             pool = null;
             data = null;
             target = null;
+            targetLifeVersion = 0;
             damage = 0f;
             elapsed = 0f;
             if (previousPool != null)
@@ -84,7 +89,7 @@ namespace ProjectD.Combat
                 gameObject.SetActive(false);
         }
 
-        private void OnDisable()
+        protected virtual void OnDisable()
         {
             ReturnToPool();
         }

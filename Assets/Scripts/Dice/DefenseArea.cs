@@ -1,3 +1,4 @@
+using ProjectD.Monsters;
 using UnityEngine;
 
 namespace ProjectD.DicePlacement
@@ -11,5 +12,8 @@ namespace ProjectD.DicePlacement
         public DiceUnit DiceUnit => diceUnit != null ? diceUnit : GetComponentInParent<DiceUnit>();
         public bool CanBlock => isActiveAndEnabled && DiceUnit != null &&
                                 (DiceUnit.IsAlive || DiceUnit.IsDying);
+
+        private void OnEnable() => MonsterUnit.InvalidateDefenseSync();
+        private void OnDisable() => MonsterUnit.InvalidateDefenseSync();
     }
 }

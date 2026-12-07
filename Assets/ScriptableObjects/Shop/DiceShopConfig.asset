@@ -21,26 +21,50 @@ MonoBehaviour:
   - type: {fileID: 11400000, guid: 0462cb3129f4f4340a83311ae4deb688, type: 2}
     pips: 1
     rarity: 0
-    weight: 50
+    weight: 150
   - type: {fileID: 11400000, guid: 0462cb3129f4f4340a83311ae4deb688, type: 2}
+    pips: 2
+    rarity: 0
+    weight: 75
+  - type: {fileID: 11400000, guid: 0462cb3129f4f4340a83311ae4deb688, type: 2}
+    pips: 3
+    rarity: 0
+    weight: 36
+  - type: {fileID: 11400000, guid: 0462cb3129f4f4340a83311ae4deb688, type: 2}
+    pips: 4
+    rarity: 0
+    weight: 21
+  - type: {fileID: 11400000, guid: 0462cb3129f4f4340a83311ae4deb688, type: 2}
+    pips: 5
+    rarity: 0
+    weight: 12
+  - type: {fileID: 11400000, guid: 0462cb3129f4f4340a83311ae4deb688, type: 2}
+    pips: 6
+    rarity: 0
+    weight: 6
+  - type: {fileID: 11400000, guid: e78928e3f5ef345aa9f8192d68dac820, type: 2}
+    pips: 1
+    rarity: 2
+    weight: 50
+  - type: {fileID: 11400000, guid: e78928e3f5ef345aa9f8192d68dac820, type: 2}
     pips: 2
     rarity: 2
     weight: 25
-  - type: {fileID: 11400000, guid: 0462cb3129f4f4340a83311ae4deb688, type: 2}
+  - type: {fileID: 11400000, guid: e78928e3f5ef345aa9f8192d68dac820, type: 2}
     pips: 3
-    rarity: 1
+    rarity: 2
     weight: 12
-  - type: {fileID: 11400000, guid: 0462cb3129f4f4340a83311ae4deb688, type: 2}
+  - type: {fileID: 11400000, guid: e78928e3f5ef345aa9f8192d68dac820, type: 2}
     pips: 4
-    rarity: 3
+    rarity: 2
     weight: 7
-  - type: {fileID: 11400000, guid: 0462cb3129f4f4340a83311ae4deb688, type: 2}
+  - type: {fileID: 11400000, guid: e78928e3f5ef345aa9f8192d68dac820, type: 2}
     pips: 5
-    rarity: 3
+    rarity: 2
     weight: 4
-  - type: {fileID: 11400000, guid: 0462cb3129f4f4340a83311ae4deb688, type: 2}
+  - type: {fileID: 11400000, guid: e78928e3f5ef345aa9f8192d68dac820, type: 2}
     pips: 6
-    rarity: 4
+    rarity: 2
     weight: 2
   rarityStyles:
   - rarity: 0

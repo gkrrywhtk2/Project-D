@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ProjectD.DicePlacement;
+using ProjectD.Gameplay;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -24,6 +25,8 @@ namespace ProjectD.Shop
     {
         [Header("Data and placement")]
         [SerializeField] private DiceShopConfig config;
+        [SerializeField] private GameSession gameSession;
+        [SerializeField] private ShopLockToggle shopLock;
         [SerializeField] private BattleArea battleArea;
         [SerializeField] private ShopSlotView[] slots;
         [SerializeField] private SpriteRenderer dicePreview;
@@ -68,12 +71,13 @@ namespace ProjectD.Shop
         private Color previewColor = Color.white;
         private CanvasGroup ghostGroup;
         private bool initialized;
+        private bool transactionInProgress;
 
         public DiceShopConfig Config => config;
-        public int Gold { get; private set; }
-        public int Level { get; private set; }
-        public int Experience { get; private set; }
-        public BattlePhase Phase { get; private set; }
+        public int Gold => gameSession != null ? gameSession.Gold : 0;
+        public int Level => gameSession != null ? gameSession.Level : 1;
+        public int Experience => gameSession != null ? gameSession.Experience : 0;
+        public BattlePhase Phase => gameSession != null ? gameSession.Phase : BattlePhase.Preparation;
         public int SlotCount => offers != null ? offers.Length : 0;
         public bool IsDragging => draggedIndex >= 0;
         public bool PreviewVisible => dicePreview != null && dicePreview.enabled;
@@ -87,6 +91,7 @@ namespace ProjectD.Shop
             if (phaseButton != null) phaseButton.onClick.AddListener(ToggleDebugPhase);
             if (dicePreview != null) previewColor = dicePreview.color;
             if (dragGhost != null) ghostGroup = dragGhost.GetComponent<CanvasGroup>();
+            if (shopLock == null) shopLock = GetComponentInChildren<ShopLockToggle>(true);
             HideDragVisuals();
         }
 
@@ -94,9 +99,13 @@ namespace ProjectD.Shop
         {
             if (config == null || battleArea == null || slots == null || slots.Length == 0)
             { Debug.LogError("Dice shop is missing its config, battle area, or slots.", this); return; }
-            Gold = config.StartingGold;
-            Level = 1;
-            Phase = BattlePhase.Preparation;
+            if (gameSession == null) gameSession = GameSession.Active;
+            if (gameSession == null) gameSession = gameObject.AddComponent<GameSession>();
+            if (!gameSession.Initialize(config))
+            { Debug.LogError("The game session needs the same economy configuration as the shop.", this); return; }
+            gameSession.EconomyChanged += OnEconomyChanged;
+            gameSession.PhaseChanged += OnPhaseChanged;
+            gameSession.WaveCompleted += OnWaveCompleted;
             offers = new ShopOffer[slots.Length];
             rollBuffer = new ShopOffer[slots.Length];
             for (int i = 0; i < slots.Length; i++)
@@ -109,19 +118,22 @@ namespace ProjectD.Shop
 
         public bool TryRefresh()
         {
-            if (!initialized || Gold < config.RefreshCost || config.TotalWeight() <= 0) return false;
+            if (!initialized || transactionInProgress || Gold < config.RefreshCost || config.TotalWeight() <= 0) return false;
             // Roll all entries before changing money or invalidating the active drag.
             if (!RollOffers(out ShopOffer[] fresh)) return false;
-            CancelDrag();
-            Gold -= config.RefreshCost;
-            rollBuffer = offers;
-            offers = fresh;
-            RenderOffers();
-            for (int i = 0; i < slots.Length; i++)
-                if (slots[i] != null)
-                    slots[i].PlayRefreshPop(refreshStartScale, refreshPopDuration);
-            UpdateHud();
-            return true;
+            transactionInProgress = true;
+            try
+            {
+                if (!gameSession.TrySpendGold(config.RefreshCost)) return false;
+                CancelDrag();
+                rollBuffer = offers;
+                offers = fresh;
+                RenderOffers();
+                PlayRefreshPop();
+                UpdateHud();
+                return true;
+            }
+            finally { transactionInProgress = false; }
         }
 
         private bool FillOffers()
@@ -143,9 +155,9 @@ namespace ProjectD.Shop
             {
                 // Random.value can be 1, which is outside the half-open weighted interval.
                 double roll = Mathf.Min(UnityEngine.Random.value, 0.99999994f);
-                if (!config.TryRoll(roll, out ShopCatalogEntry entry) || !entry.type.TryGetPrice(entry.rarity, out int price)) return false;
+                if (!config.TryRoll(roll, out ShopCatalogEntry entry) || !entry.type.TryGetPrice(entry.Rarity, out int price)) return false;
                 fresh[i] = new ShopOffer { Data = entry.type.DiceData, Prefab = entry.type.Prefab,
-                    Pips = entry.pips, Rarity = entry.rarity, Price = price, Revision = nextRevision, Available = true };
+                    Pips = entry.pips, Rarity = entry.Rarity, Price = price, Revision = nextRevision, Available = true };
             }
             revision = nextRevision;
             result = fresh;
@@ -154,33 +166,22 @@ namespace ProjectD.Shop
 
         public bool TryBuyExperience()
         {
-            if (!initialized || Level >= config.MaxLevel || Gold < config.XpCost) return false;
-            Gold -= config.XpCost;
-            Experience += config.XpPerPurchase;
-            while (Level < config.MaxLevel && Experience >= config.RequiredXp(Level))
-            {
-                Experience -= config.RequiredXp(Level);
-                Level++;
-            }
-            UpdateHud();
-            return true;
+            return initialized && !transactionInProgress && gameSession.TryBuyExperience();
         }
 
         public void AddGold(int amount)
         {
             if (!initialized || amount <= 0) return;
-            Gold = (int)System.Math.Min(int.MaxValue, (long)Gold + amount);
-            UpdateHud();
+            gameSession.AddGold(amount);
             if (IsDragging) UpdatePreview(dragPosition, 1f);
         }
         public void AddDebugGold() { AddGold(Mathf.Max(1, debugGoldAmount)); }
         public void ToggleDebugPhase() { SetPhase(Phase == BattlePhase.Combat ? BattlePhase.Preparation : BattlePhase.Combat); }
         public void SetPhase(BattlePhase phase)
         {
-            if (Phase == phase) return;
-            CancelDrag();
-            Phase = phase;
-            UpdateHud();
+            if (!initialized || Phase == phase || transactionInProgress) return;
+            if (phase == BattlePhase.Combat) gameSession.StartWave();
+            else if (phase == BattlePhase.Preparation) gameSession.CompleteWave();
         }
 
         public bool BeginDrag(int index, ShopSlotView source, Vector2 screenPosition, Camera eventCamera)
@@ -253,16 +254,27 @@ namespace ProjectD.Shop
         public bool TryPlaceOffer(int index, int expectedRevision, Vector2 screenPosition, out DiceUnit unit)
         {
             unit = null;
-            if (!CanPlaceOffer(index, expectedRevision, screenPosition, out Vector3 worldPosition)) return false;
-            ShopOffer offer = offers[index];
-            if (!battleArea.TrySummonAt(worldPosition, offer.Prefab, offer.Data, offer.Pips, out unit)) return false;
-            // The offer is consumed and the price paid exactly once after successful creation.
-            Gold -= offer.Price;
-            offer.Available = false;
-            offers[index] = offer;
-            RenderOffer(index);
-            UpdateHud();
-            return true;
+            if (transactionInProgress || !CanPlaceOffer(index, expectedRevision, screenPosition, out Vector3 worldPosition)) return false;
+            transactionInProgress = true;
+            try
+            {
+                ShopOffer offer = offers[index];
+                if (!battleArea.TrySummonAt(worldPosition, offer.Prefab, offer.Data, offer.Pips, out unit)) return false;
+                ShopOffer sold = offer;
+                sold.Available = false;
+                offers[index] = sold;
+                if (!gameSession.TrySpendGold(offer.Price))
+                {
+                    offers[index] = offer;
+                    Destroy(unit.gameObject);
+                    unit = null;
+                    return false;
+                }
+                RenderOffer(index);
+                UpdateHud();
+                return true;
+            }
+            finally { transactionInProgress = false; }
         }
 
         private bool IsOverUI(Vector2 screenPosition)
@@ -303,6 +315,31 @@ namespace ProjectD.Shop
             if (dicePreview != null) { dicePreview.enabled = false; dicePreview.color = previewColor; }
         }
         private void RenderOffers() { if (offers != null) for (int i = 0; i < offers.Length; i++) RenderOffer(i); }
+        private void PlayRefreshPop()
+        {
+            for (int i = 0; i < slots.Length; i++)
+                if (slots[i] != null)
+                    slots[i].PlayRefreshPop(refreshStartScale, refreshPopDuration);
+        }
+
+        private void OnEconomyChanged() => UpdateHud();
+        private void OnPhaseChanged(BattlePhase phase)
+        {
+            CancelDrag();
+            UpdateHud();
+        }
+
+        private void OnWaveCompleted(int completedWave)
+        {
+            if (!initialized || transactionInProgress || (shopLock != null && shopLock.IsLocked) ||
+                !RollOffers(out ShopOffer[] fresh)) return;
+            CancelDrag();
+            rollBuffer = offers;
+            offers = fresh;
+            RenderOffers();
+            PlayRefreshPop();
+            UpdateHud();
+        }
         private void RenderOffer(int index)
         {
             if (slots[index] != null) slots[index].Render(offers[index], config.GetColor(offers[index].Rarity));
@@ -345,6 +382,12 @@ namespace ProjectD.Shop
         private void OnDisable() { CancelDrag(); }
         private void OnDestroy()
         {
+            if (gameSession != null)
+            {
+                gameSession.EconomyChanged -= OnEconomyChanged;
+                gameSession.PhaseChanged -= OnPhaseChanged;
+                gameSession.WaveCompleted -= OnWaveCompleted;
+            }
             if (xpButton != null) xpButton.onClick.RemoveListener(OnBuyXp);
             if (refreshButton != null) refreshButton.onClick.RemoveListener(OnRefresh);
             if (addGoldButton != null) addGoldButton.onClick.RemoveListener(AddDebugGold);

@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using DG.Tweening;
-using ProjectD.Combat;
+using ProjectD.Gameplay;
 using ProjectD.Monsters;
 using UnityEngine;
 
@@ -33,13 +33,23 @@ namespace ProjectD.DicePlacement
         private Tween attackTween;
         private Tween deathTween;
         private AudioSource audioSource;
+        private DiceAbility ability;
+        private bool abilityEnabled;
+        private bool unitEnabled;
+        private bool started;
         private bool dying;
 
         public static IReadOnlyList<DiceUnit> ActiveDice => activeDice;
         public DiceData Data => data;
         public int Pips { get; private set; }
-        public float Damage => hasFace ? face.damage : 0f;
-        public float Cooldown => hasFace ? face.cooldown : 0f;
+        public DiceCombatStats BaseStats { get; private set; }
+        public DiceCombatStats CurrentStats { get; private set; }
+        public float AttackPower => hasFace ? CurrentStats.AttackPower : 0f;
+        public float AttackSpeed => hasFace ? CurrentStats.AttackSpeed : 0f;
+        public float AttackRange => hasFace ? CurrentStats.AttackRange : 0f;
+        public float MaxHealth => hasFace ? CurrentStats.MaxHealth : 0f;
+        public float Damage => AttackPower;
+        public float Cooldown => AttackSpeed > 0f ? 1f / AttackSpeed : 0f;
         public float CurrentHealth { get; private set; }
         public bool IsAlive => !dying && CurrentHealth > 0f && isActiveAndEnabled;
         public bool IsDying => dying && isActiveAndEnabled;
@@ -69,38 +79,43 @@ namespace ProjectD.DicePlacement
         {
             body = GetComponent<SpriteRenderer>();
             restScale = transform.localScale;
-            CurrentHealth = data != null ? data.MaxHealth : 0f;
             SetFace(initialPips);
+            CurrentHealth = MaxHealth;
+            ConfigureAbility();
         }
 
         private void OnEnable()
         {
+            unitEnabled = true;
             if (!activeDice.Contains(this))
                 activeDice.Add(this);
+            EnableAbility();
         }
 
         private void Start()
         {
-            if (data != null && data.Projectile != null)
-                ProjectilePool.Instance.Prewarm(data.Projectile);
+            started = true;
+            ability?.Prewarm();
         }
 
         private void Update()
         {
-            if (!IsCombatReady || summonRoutine != null || Time.time < nextAttackTime ||
-                data.Projectile == null || data.Projectile.Prefab == null)
+            if (!GameSession.IsCombatRunning || !IsCombatReady || summonRoutine != null ||
+                GameSession.CurrentCombatTime < nextAttackTime ||
+                ability == null || !ability.CanActivate)
                 return;
 
-            MonsterUnit target = DiceTargeting.SelectTarget(transform.position, data.AttackRange,
-                data.TargetPriority, MonsterUnit.ActiveMonsters);
-            if (target == null)
+            MonsterUnit target = ability.RequiresTarget
+                ? DiceTargeting.SelectTarget(transform.position, AttackRange, data.TargetPriority, MonsterUnit.ActiveMonsters)
+                : null;
+            if (ability.RequiresTarget && target == null)
                 return;
 
-            if (!ProjectilePool.Instance.TryLaunch(data.Projectile, transform.position, target, face.damage))
+            if (!ability.TryActivate(target))
                 return;
 
             ShowAttack();
-            nextAttackTime = Time.time + face.cooldown;
+            nextAttackTime = GameSession.CurrentCombatTime + 1f / AttackSpeed;
         }
 
         public void SummonInto(DiceGridCell cell)
@@ -121,10 +136,11 @@ namespace ProjectD.DicePlacement
                 throw new System.InvalidOperationException("The selected dice definition must contain a valid face before summoning.");
 
             data = definition;
-            CurrentHealth = data.MaxHealth;
             dying = false;
             if (!SetFace(pips))
                 throw new System.InvalidOperationException("The selected dice face is invalid.");
+            CurrentHealth = MaxHealth;
+            ConfigureAbility();
 
             if (summonRoutine != null)
                 StopCoroutine(summonRoutine);
@@ -132,7 +148,7 @@ namespace ProjectD.DicePlacement
             settledScale = transform.localScale;
             restScale = settledScale;
             settledColor = body.color;
-            nextAttackTime = Time.time + summonDuration;
+            nextAttackTime = GameSession.CurrentCombatTime;
             summonRoutine = StartCoroutine(AnimateSummon());
         }
 
@@ -145,6 +161,18 @@ namespace ProjectD.DicePlacement
             if (CurrentHealth <= 0f)
                 Die();
         }
+
+        /// <summary>Changes only this dice's combat stats; shared SO data remains unchanged.</summary>
+        public bool SetCurrentStats(DiceCombatStats stats)
+        {
+            if (!hasFace || !stats.IsValid)
+                return false;
+            CurrentStats = stats;
+            CurrentHealth = Mathf.Min(CurrentHealth, stats.MaxHealth);
+            return true;
+        }
+
+        public void RestoreBaseStats() => SetCurrentStats(BaseStats);
 
         private void Die()
         {
@@ -160,6 +188,7 @@ namespace ProjectD.DicePlacement
             deathTween = transform.DOScale(endScale, deathDuration)
                 .SetEase(Ease.InQuad)
                 .SetLink(gameObject)
+                .OnUpdate(MonsterUnit.InvalidateDefenseSync)
                 .OnComplete(() => Destroy(gameObject));
         }
 
@@ -170,8 +199,39 @@ namespace ProjectD.DicePlacement
                 return false;
 
             Pips = pips;
+            BaseStats = DiceCombatStats.FromFace(face);
+            CurrentStats = BaseStats;
             body.sprite = face.sprite;
             return true;
+        }
+
+        private void ConfigureAbility()
+        {
+            DisableAbility();
+            ability?.Dispose();
+            ability = data == null ? null : data.Ability != null
+                ? data.Ability.CreateRuntime(this)
+                : data.Projectile != null ? new ProjectileDiceAbility(this, data.Projectile) : null;
+            if (unitEnabled)
+                EnableAbility();
+            if (started)
+                ability?.Prewarm();
+        }
+
+        private void EnableAbility()
+        {
+            if (ability == null || abilityEnabled)
+                return;
+            abilityEnabled = true;
+            ability.OnEnable();
+        }
+
+        private void DisableAbility()
+        {
+            if (ability == null || !abilityEnabled)
+                return;
+            abilityEnabled = false;
+            ability.OnDisable();
         }
 
         private void ShowAttack()
@@ -181,9 +241,10 @@ namespace ProjectD.DicePlacement
                 Vector3 expanded = new Vector3(restScale.x * attackPopScale, restScale.y * attackPopScale, restScale.z);
                 attackTween = transform.DOScale(expanded, attackPopDuration * 0.5f)
                     .SetEase(Ease.OutQuad).SetLoops(2, LoopType.Yoyo).SetAutoKill(false)
-                    .SetLink(gameObject).Pause();
+                    .SetLink(gameObject).OnUpdate(MonsterUnit.InvalidateDefenseSync).Pause();
             }
             transform.localScale = restScale;
+            MonsterUnit.InvalidateDefenseSync();
             attackTween.Restart();
 
             if (data.AttackSound != null)
@@ -205,6 +266,7 @@ namespace ProjectD.DicePlacement
             attackTween.Kill();
             attackTween = null;
             transform.localScale = restScale;
+            MonsterUnit.InvalidateDefenseSync();
         }
 
         private IEnumerator AnimateSummon()
@@ -219,6 +281,7 @@ namespace ProjectD.DicePlacement
             }
 
             transform.localScale = settledScale;
+            MonsterUnit.InvalidateDefenseSync();
             body.color = settledColor;
             summonRoutine = null;
         }
@@ -239,6 +302,7 @@ namespace ProjectD.DicePlacement
             }
 
             transform.localScale = new Vector3(settledScale.x * scale, settledScale.y * scale, settledScale.z);
+            MonsterUnit.InvalidateDefenseSync();
             Color color = settledColor;
             color.a *= Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress / 0.4f));
             body.color = color;
@@ -247,6 +311,8 @@ namespace ProjectD.DicePlacement
         private void OnDisable()
         {
             activeDice.Remove(this);
+            DisableAbility();
+            unitEnabled = false;
             StopAttackTween();
             if (deathTween != null)
             {
@@ -259,12 +325,15 @@ namespace ProjectD.DicePlacement
             StopCoroutine(summonRoutine);
             summonRoutine = null;
             transform.localScale = settledScale;
+            MonsterUnit.InvalidateDefenseSync();
             if (body != null)
                 body.color = settledColor;
         }
 
         private void OnDestroy()
         {
+            ability?.Dispose();
+            ability = null;
             if (occupiedCell != null)
                 occupiedCell.Release(this);
         }

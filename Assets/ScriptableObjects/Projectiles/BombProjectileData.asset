@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6068d451726904aa4ae69dfdd667ba8d, type: 3}
+  m_Name: BombProjectileData
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectD.Combat.MortarProjectileData
+  prefab: {fileID: 6150482462149549141, guid: d3832f94d95654c1b9643700225150f3, type: 3}
+  speed: 10
+  hitRadius: 0.1
+  lifetime: 3
+  visualScale: 0.55
+  initialPoolSize: 8
+  maxRetained: 32
+  flightDuration: 0.7
+  arcHeight: 1.8
+  blastRadius: 1.8
+  impactEffect: {fileID: 6342507552349231116, guid: c685259a143c94b49bc6caf6581204ce, type: 3}
+  impactEffectReferenceRadius: 3.7
+  initialEffectPoolSize: 12
+  maxRetainedEffects: 16

@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace ProjectD.Shop
 {
-    /// <summary>A visual toggle only. A future wave system can read IsLocked.</summary>
+    /// <summary>Controls whether a completed wave replaces the current shop offers.</summary>
     [RequireComponent(typeof(Toggle))]
     public sealed class ShopLockToggle : MonoBehaviour
     {

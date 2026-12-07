@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using ProjectD.DicePlacement;
+using ProjectD.Gameplay;
 using UnityEngine;
 
 namespace ProjectD.Monsters
@@ -9,6 +10,7 @@ namespace ProjectD.Monsters
     public sealed class MonsterUnit : MonoBehaviour
     {
         private static readonly List<MonsterUnit> activeMonsters = new List<MonsterUnit>();
+        private static int defenseSyncFrame = -1;
 
         [SerializeField] private MonsterData data;
         [Header("Shared Prefab")]
@@ -31,17 +33,22 @@ namespace ProjectD.Monsters
         private bool dead;
         private bool walking;
         private bool waitingForDiceDeath;
+        private bool combatSuspended;
         private bool initialized;
         private float baseAnimationSpeed;
         private float attackClipLength;
         private float attackElapsed;
         private float nextAttackHit;
+        private float suspendedAnimatorSpeed;
+        private MonsterPool pool;
+        private bool inPool;
         private readonly List<RaycastHit2D> defenseHits = new List<RaycastHit2D>(16);
 
         public static IReadOnlyList<MonsterUnit> ActiveMonsters => activeMonsters;
         public MonsterData Data => data;
         public float CurrentHealth { get; private set; }
         public bool IsAlive => !dead && CurrentHealth > 0f;
+        public uint LifeVersion { get; private set; }
         public DiceUnit DetectedDice { get; private set; }
         public MonsterHitbox Hitbox => hitbox != null ? hitbox : hitbox = GetComponentInChildren<MonsterHitbox>(true);
         public Vector3 AimPosition => visualRoot != null && Hitbox != null && Hitbox.Collider != null
@@ -103,27 +110,92 @@ namespace ProjectD.Monsters
             colorsBeforeFlash = new Color[spriteRenderers.Length];
             baseAnimationSpeed = animator != null ? Mathf.Max(0.01f, animator.speed) : 1f;
             attackClipLength = GetClipDuration("Attack", 1f);
-            CurrentHealth = data.MaxHealth;
             initialized = true;
+            ResetLife();
+            if (isActiveAndEnabled)
+                ActivateLife();
             return true;
         }
 
         private void OnEnable()
         {
-            if (!activeMonsters.Contains(this))
-                activeMonsters.Add(this);
+            if (initialized && IsAlive)
+                ActivateLife();
         }
 
         private void Start()
         {
-            if (IsAlive)
-                SetWalking(transform.position.x > defenseLineX);
+            // A monster already placed in the scene can join the same pool as spawned ones.
+            if (pool == null && initialized && data != null && data.Prefab != null)
+                MonsterPool.Instance.Adopt(this);
         }
+
+        private void ActivateLife()
+        {
+            if (!activeMonsters.Contains(this))
+                activeMonsters.Add(this);
+            if (animator != null && animator.isActiveAndEnabled)
+            {
+                animator.Rebind();
+                animator.Update(0f);
+            }
+            walking = false;
+            combatSuspended = false;
+            PlayBaseState("Idle");
+            SetWalking(transform.position.x > defenseLineX && data.MoveSpeed > 0f);
+            SetCombatSuspended(!GameSession.IsCombatRunning);
+        }
+
+        internal bool PrepareForSpawn(MonsterData definition)
+        {
+            if (!Initialize(definition))
+                return false;
+            ResetLife();
+            return true;
+        }
+
+        private void ResetLife()
+        {
+            RestoreHitColors();
+            StopAllCoroutines();
+            hitFlashRoutine = null;
+            dead = false;
+            walking = false;
+            waitingForDiceDeath = false;
+            combatSuspended = false;
+            suspendedAnimatorSpeed = baseAnimationSpeed;
+            DetectedDice = null;
+            attackElapsed = 0f;
+            nextAttackHit = 0f;
+            CurrentHealth = data.MaxHealth;
+            LifeVersion++;
+            if (LifeVersion == 0)
+                LifeVersion = 1;
+            if (Hitbox != null && Hitbox.Collider != null)
+                Hitbox.Collider.enabled = true;
+            if (animator != null)
+                animator.speed = baseAnimationSpeed;
+        }
+
+        internal void AttachPool(MonsterPool owner, bool available)
+        {
+            pool = owner;
+            inPool = available;
+        }
+
+        internal bool BelongsToPool(MonsterPool owner) => pool == owner;
+        internal bool IsInPool => inPool;
 
         private void Update()
         {
             if (!IsAlive || data == null)
                 return;
+            if (!GameSession.IsCombatRunning)
+            {
+                SetCombatSuspended(true);
+                return;
+            }
+            SetCombatSuspended(false);
 
             if (DetectedDice != null && DetectedDice.isActiveAndEnabled)
             {
@@ -154,6 +226,24 @@ namespace ProjectD.Monsters
             SetWalking(position.x > defenseLineX && data.MoveSpeed > 0f);
         }
 
+        private void SetCombatSuspended(bool suspended)
+        {
+            if (combatSuspended == suspended)
+                return;
+            combatSuspended = suspended;
+            if (animator == null)
+                return;
+            if (suspended)
+            {
+                suspendedAnimatorSpeed = animator.speed;
+                animator.speed = 0f;
+            }
+            else
+            {
+                animator.speed = suspendedAnimatorSpeed;
+            }
+        }
+
         public void TakeDamage(float amount)
         {
             if (!IsAlive || amount <= 0f)
@@ -173,7 +263,7 @@ namespace ProjectD.Monsters
             if (collider == null || !collider.isActiveAndEnabled)
                 return false;
 
-            Physics2D.SyncTransforms();
+            SyncDefenseTransformsOncePerFrame();
             Bounds bounds = collider.bounds;
             ContactFilter2D filter = new ContactFilter2D { useTriggers = true };
             defenseHits.Clear();
@@ -206,6 +296,21 @@ namespace ProjectD.Monsters
             if (target != null && target.IsAlive)
                 PlayAttackAnimation();
         }
+
+        // Dice cannot be repositioned during combat. All monster casts in this frame can
+        // share the same pre-movement physics snapshot; explosions still sync independently.
+        private static void SyncDefenseTransformsOncePerFrame()
+        {
+            if (defenseSyncFrame == Time.frameCount)
+                return;
+            Physics2D.SyncTransforms();
+            defenseSyncFrame = Time.frameCount;
+        }
+
+        internal static void InvalidateDefenseSync() => defenseSyncFrame = -1;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetDefenseSyncFrame() => defenseSyncFrame = -1;
 
         private void UpdateAttack()
         {
@@ -318,7 +423,10 @@ namespace ProjectD.Monsters
         {
             if (PlayBaseState("Dead"))
                 yield return new WaitForSeconds(GetClipDuration("Dead", 1f) / baseAnimationSpeed);
-            Destroy(gameObject);
+            if (pool != null)
+                pool.Return(this);
+            else
+                Destroy(gameObject);
         }
 
         private bool PlayState(string state)

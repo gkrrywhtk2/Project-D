@@ -17,8 +17,10 @@ namespace ProjectD.DicePlacement
             float bestDistance = float.PositiveInfinity;
             float rangeSquared = range * range;
 
-            foreach (MonsterUnit monster in monsters)
+            // IReadOnlyList's enumerator can allocate when it wraps a List on every search.
+            for (int index = 0; index < monsters.Count; index++)
             {
+                MonsterUnit monster = monsters[index];
                 if (monster == null || !monster.IsAlive || !monster.isActiveAndEnabled)
                     continue;
 
