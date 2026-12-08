@@ -1,4 +1,5 @@
 using System;
+using ProjectD.DicePlacement;
 using ProjectD.Shop;
 using UnityEngine;
 
@@ -15,6 +16,8 @@ namespace ProjectD.Gameplay
         public static GameSession Active { get; private set; }
         public static bool IsCombatRunning => Active == null || !Active.initialized ||
             Active.Phase == BattlePhase.Combat;
+        public static bool IsPreparation => Active != null && Active.initialized &&
+            Active.Phase == BattlePhase.Preparation;
         public static float CurrentCombatTime => Active != null && Active.initialized ? Active.combatTime : Time.time;
 
         public int Gold { get; private set; }
@@ -113,6 +116,10 @@ namespace ProjectD.Gameplay
             if (Wave < int.MaxValue)
                 Wave++;
             Phase = BattlePhase.Preparation;
+            var dice = DiceUnit.ActiveDice;
+            for (int i = 0; i < dice.Count; i++)
+                if (dice[i] != null)
+                    dice[i].RecoverFullHealth();
             PhaseChanged?.Invoke(Phase);
             WaveCompleted?.Invoke(completedWave);
             return true;

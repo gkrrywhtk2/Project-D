@@ -7,7 +7,6 @@ using UnityEngine;
 
 namespace ProjectD.DicePlacement
 {
-    [RequireComponent(typeof(SpriteRenderer))]
     public sealed class DiceUnit : MonoBehaviour
     {
         private static readonly List<DiceUnit> activeDice = new List<DiceUnit>();
@@ -17,11 +16,17 @@ namespace ProjectD.DicePlacement
         [SerializeField, Min(0.01f)] private float summonDuration = 0.35f;
         [SerializeField, Range(0f, 1f)] private float initialScale = 0.2f;
         [SerializeField, Min(1f)] private float overshootScale = 1.12f;
+        [SerializeField, Min(0.01f)] private float landingWidthScale = 1.04f;
+        [SerializeField, Min(0.01f)] private float landingHeightScale = 0.94f;
+        [SerializeField, Min(0.01f)] private float landingDuration = 0.18f;
         [SerializeField, Min(1f)] private float attackPopScale = 1.15f;
         [SerializeField, Min(0.01f)] private float attackPopDuration = 0.18f;
+        [SerializeField, Min(1f)] private float mergePopScale = 1.18f;
+        [SerializeField, Min(0.01f)] private float mergePopDuration = 0.24f;
         [SerializeField, Min(0.01f)] private float deathDuration = 0.3f;
+        [SerializeField] private SpriteRenderer body;
+        [SerializeField] private DiceRangeIndicator rangeIndicator;
 
-        private SpriteRenderer body;
         private DiceGridCell occupiedCell;
         private Coroutine summonRoutine;
         private Vector3 settledScale;
@@ -31,6 +36,14 @@ namespace ProjectD.DicePlacement
         private float nextAttackTime;
         private Vector3 restScale;
         private Tween attackTween;
+        private Tween mergeTween;
+        private Tween placementTween;
+        private bool placementVisualActive;
+        private bool hasRestScale;
+        private Vector3 visualRestLocalPosition;
+        private Quaternion visualRestLocalRotation;
+        private Vector3 visualRestLocalScale;
+        private Matrix4x4 visualRestToRoot;
         private Tween deathTween;
         private AudioSource audioSource;
         private DiceAbility ability;
@@ -54,21 +67,32 @@ namespace ProjectD.DicePlacement
         public bool IsAlive => !dying && CurrentHealth > 0f && isActiveAndEnabled;
         public bool IsDying => dying && isActiveAndEnabled;
         public bool IsCombatReady => IsAlive && data != null && hasFace;
+        public bool IsPlacementReady => IsCombatReady && summonRoutine == null;
+        public SpriteRenderer Body => body != null ? body : GetComponent<SpriteRenderer>();
+
+        public void SetRangeIndicatorVisible(bool visible)
+        {
+            if (rangeIndicator != null && rangeIndicator.gameObject.activeSelf != visible)
+                rangeIndicator.gameObject.SetActive(visible);
+        }
 
         public Rect GetPlacementBoundsAt(Vector3 worldPosition, Sprite faceSprite = null)
         {
-            SpriteRenderer renderer = body != null ? body : GetComponent<SpriteRenderer>();
+            SpriteRenderer renderer = Body;
             Sprite sprite = faceSprite != null ? faceSprite : (renderer != null ? renderer.sprite : null);
             if (renderer == null || sprite == null)
                 return default;
 
-            Vector3 scale = body != null ? restScale : transform.localScale;
+            Vector3 scale = hasRestScale ? restScale : transform.localScale;
             if (transform.parent != null)
                 scale = Vector3.Scale(scale, transform.parent.lossyScale);
             Bounds spriteBounds = sprite.bounds;
-            Vector3 center = worldPosition + transform.rotation * Vector3.Scale(spriteBounds.center, scale);
-            Vector3 xAxis = transform.rotation * new Vector3(spriteBounds.extents.x * Mathf.Abs(scale.x), 0f, 0f);
-            Vector3 yAxis = transform.rotation * new Vector3(0f, spriteBounds.extents.y * Mathf.Abs(scale.y), 0f);
+            Matrix4x4 relativeVisual = hasRestScale ? visualRestToRoot :
+                transform.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+            Matrix4x4 visualToWorld = Matrix4x4.TRS(worldPosition, transform.rotation, scale) * relativeVisual;
+            Vector3 center = visualToWorld.MultiplyPoint3x4(spriteBounds.center);
+            Vector3 xAxis = visualToWorld.MultiplyVector(new Vector3(spriteBounds.extents.x, 0f, 0f));
+            Vector3 yAxis = visualToWorld.MultiplyVector(new Vector3(0f, spriteBounds.extents.y, 0f));
             float halfWidth = Mathf.Abs(xAxis.x) + Mathf.Abs(yAxis.x);
             float halfHeight = Mathf.Abs(xAxis.y) + Mathf.Abs(yAxis.y);
             return Rect.MinMaxRect(center.x - halfWidth, center.y - halfHeight,
@@ -77,8 +101,20 @@ namespace ProjectD.DicePlacement
 
         private void Awake()
         {
-            body = GetComponent<SpriteRenderer>();
+            if (body == null)
+                body = GetComponent<SpriteRenderer>();
+            if (body == null)
+            {
+                Debug.LogError("DiceUnit needs a visual SpriteRenderer.", this);
+                enabled = false;
+                return;
+            }
             restScale = transform.localScale;
+            visualRestToRoot = transform.worldToLocalMatrix * body.transform.localToWorldMatrix;
+            visualRestLocalPosition = body.transform.localPosition;
+            visualRestLocalRotation = body.transform.localRotation;
+            visualRestLocalScale = body.transform.localScale;
+            hasRestScale = true;
             SetFace(initialPips);
             CurrentHealth = MaxHealth;
             ConfigureAbility();
@@ -145,6 +181,8 @@ namespace ProjectD.DicePlacement
             if (summonRoutine != null)
                 StopCoroutine(summonRoutine);
             StopAttackTween();
+            StopMergeTween();
+            StopPlacementTween();
             settledScale = transform.localScale;
             restScale = settledScale;
             settledColor = body.color;
@@ -160,6 +198,75 @@ namespace ProjectD.DicePlacement
             CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
             if (CurrentHealth <= 0f)
                 Die();
+        }
+
+        public void RecoverFullHealth()
+        {
+            if (IsAlive)
+                CurrentHealth = MaxHealth;
+        }
+
+        public bool CanMergeFrom(DiceUnit source)
+        {
+            return GameSession.IsPreparation && source != null && source != this &&
+                IsPlacementReady && source.IsPlacementReady && data == source.data &&
+                Pips == source.Pips && Pips < 6 && data.TryGetFace(Pips + 1, out _);
+        }
+
+        public bool TryMergeFrom(DiceUnit source)
+        {
+            if (!CanMergeFrom(source))
+                return false;
+
+            StopAttackTween();
+            StopMergeTween();
+            StopPlacementTween();
+            if (!SetFace(Pips + 1))
+                return false;
+            CurrentHealth = MaxHealth;
+
+            // A consumed dice must stop participating in placement immediately.
+            source.gameObject.SetActive(false);
+            Destroy(source.gameObject);
+            PlayMergePop();
+            return true;
+        }
+
+        internal void PrepareForPlacementDrag()
+        {
+            StopAttackTween();
+            StopMergeTween();
+            StopPlacementTween();
+            SetRangeIndicatorVisible(false);
+        }
+
+        internal void PlayPlacementLanding()
+        {
+            if (!IsPlacementReady || body == null || body.sprite == null || body.transform == transform)
+                return;
+
+            StopAttackTween();
+            StopMergeTween();
+            StopPlacementTween();
+            Transform visual = body.transform;
+            float widthScale = Mathf.Max(0.01f, landingWidthScale);
+            float heightScale = Mathf.Max(0.01f, landingHeightScale);
+            float bottomOffset = body.sprite.bounds.min.y * visualRestLocalScale.y * (1f - heightScale);
+            placementVisualActive = true;
+            visual.localScale = new Vector3(visualRestLocalScale.x * widthScale,
+                visualRestLocalScale.y * heightScale, visualRestLocalScale.z);
+            // Keep the bottom of the sprite anchored while its height changes.
+            visual.localPosition = visualRestLocalPosition + visualRestLocalRotation * new Vector3(0f, bottomOffset, 0f);
+            float duration = Mathf.Max(0.01f, landingDuration);
+            placementTween = DOTween.Sequence()
+                .Append(visual.DOScale(visualRestLocalScale, duration).SetEase(Ease.OutQuad))
+                .Join(visual.DOLocalMove(visualRestLocalPosition, duration).SetEase(Ease.OutQuad))
+                .SetLink(gameObject)
+                .OnComplete(() =>
+                {
+                    placementTween = null;
+                    RestorePlacementVisual();
+                });
         }
 
         /// <summary>Changes only this dice's combat stats; shared SO data remains unchanged.</summary>
@@ -184,6 +291,8 @@ namespace ProjectD.DicePlacement
             }
 
             StopAttackTween();
+            StopMergeTween();
+            StopPlacementTween();
             Vector3 endScale = new Vector3(0f, 0f, transform.localScale.z);
             deathTween = transform.DOScale(endScale, deathDuration)
                 .SetEase(Ease.InQuad)
@@ -236,6 +345,7 @@ namespace ProjectD.DicePlacement
 
         private void ShowAttack()
         {
+            StopPlacementTween();
             if (attackTween == null || !attackTween.IsActive())
             {
                 Vector3 expanded = new Vector3(restScale.x * attackPopScale, restScale.y * attackPopScale, restScale.z);
@@ -267,6 +377,46 @@ namespace ProjectD.DicePlacement
             attackTween = null;
             transform.localScale = restScale;
             MonsterUnit.InvalidateDefenseSync();
+        }
+
+        private void PlayMergePop()
+        {
+            Vector3 expanded = new Vector3(restScale.x * mergePopScale, restScale.y * mergePopScale, restScale.z);
+            mergeTween = transform.DOScale(expanded, mergePopDuration * 0.5f)
+                .SetEase(Ease.OutQuad).SetLoops(2, LoopType.Yoyo).SetLink(gameObject)
+                .OnUpdate(MonsterUnit.InvalidateDefenseSync)
+                .OnComplete(() => mergeTween = null);
+        }
+
+        private void StopMergeTween()
+        {
+            if (mergeTween == null)
+                return;
+            mergeTween.Kill();
+            mergeTween = null;
+            transform.localScale = restScale;
+            MonsterUnit.InvalidateDefenseSync();
+        }
+
+        private void StopPlacementTween()
+        {
+            if (placementTween != null)
+            {
+                placementTween.Kill();
+                placementTween = null;
+            }
+            RestorePlacementVisual();
+        }
+
+        private void RestorePlacementVisual()
+        {
+            if (!placementVisualActive)
+                return;
+            placementVisualActive = false;
+            if (body == null)
+                return;
+            body.transform.localPosition = visualRestLocalPosition;
+            body.transform.localScale = visualRestLocalScale;
         }
 
         private IEnumerator AnimateSummon()
@@ -310,10 +460,13 @@ namespace ProjectD.DicePlacement
 
         private void OnDisable()
         {
+            SetRangeIndicatorVisible(false);
             activeDice.Remove(this);
             DisableAbility();
             unitEnabled = false;
             StopAttackTween();
+            StopMergeTween();
+            StopPlacementTween();
             if (deathTween != null)
             {
                 deathTween.Kill();

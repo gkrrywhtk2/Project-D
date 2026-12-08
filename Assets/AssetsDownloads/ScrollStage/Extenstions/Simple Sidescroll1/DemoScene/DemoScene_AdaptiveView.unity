@@ -1991,6 +1991,73 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &466036788
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 466036790}
+  - component: {fileID: 466036789}
+  - component: {fileID: 466036791}
+  m_Layer: 0
+  m_Name: Dice Range Hover
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &466036789
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 466036788}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d0fe935cdb1d48e0ad3c9049b701250, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectD.DicePlacement.DiceRangeHover
+  battleArea: {fileID: 313838439}
+  shop: {fileID: 2140613878}
+  diceDrag: {fileID: 466036791}
+--- !u!4 &466036790
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 466036788}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &466036791
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 466036788}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9eb5947c47624490d963c0077896a084, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectD.DicePlacement.DiceDragController
+  battleArea: {fileID: 313838439}
+  shop: {fileID: 2140613878}
+  gameSession: {fileID: 974922549}
+  dragThresholdPixels: 6
+  returnDuration: 0.28
+  feedbackStrength: 0.65
+  mergeTargetColor: {r: 1, g: 0.85, b: 0.3, a: 1}
 --- !u!1 &488397774
 GameObject:
   m_ObjectHideFlags: 0
@@ -9055,3 +9122,4 @@ SceneRoots:
   - {fileID: 1859844283}
   - {fileID: 313838440}
   - {fileID: 974922550}
+  - {fileID: 466036790}

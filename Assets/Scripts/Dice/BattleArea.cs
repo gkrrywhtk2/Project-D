@@ -13,10 +13,18 @@ namespace ProjectD.DicePlacement
         [SerializeField] private Color validColor = new Color(0.64f, 1f, 0.2f, 1f);
         [SerializeField] private Color invalidColor = new Color(1f, 0.2f, 0.2f, 1f);
 
+        private DiceUnit reservedDice;
+        private Rect reservedBounds;
+
         public Color ValidColor => validColor;
         public Color InvalidColor => invalidColor;
         public float BottomY => bottomY;
         public float TopY => topY;
+
+        public bool ContainsScreenPosition(Vector2 screenPosition)
+        {
+            return sceneCamera != null && sceneCamera.pixelRect.Contains(screenPosition);
+        }
 
         public bool TryGetWorldPositionAtScreen(Vector2 screenPosition, out Vector3 worldPosition)
         {
@@ -72,7 +80,42 @@ namespace ProjectD.DicePlacement
             return CanPlaceBounds(worldPosition, prefab, face.sprite);
         }
 
-        private bool CanPlaceBounds(Vector3 worldPosition, DiceUnit prefab, Sprite sprite)
+        internal bool TryReserveOrigin(DiceUnit dice)
+        {
+            if (dice == null || (reservedDice != null && reservedDice != dice))
+                return false;
+            Rect bounds = dice.GetPlacementBoundsAt(dice.transform.position);
+            if (bounds.width <= 0f || bounds.height <= 0f)
+                return false;
+            reservedDice = dice;
+            reservedBounds = bounds;
+            return true;
+        }
+
+        internal void ReleaseOrigin(DiceUnit dice)
+        {
+            if (reservedDice == dice)
+            {
+                reservedDice = null;
+                reservedBounds = default;
+            }
+        }
+
+        public bool CanMoveAt(DiceUnit dice, Vector3 worldPosition)
+        {
+            return dice != null && dice.IsPlacementReady &&
+                CanPlaceBounds(worldPosition, dice, null, dice);
+        }
+
+        public bool CanMergeAt(DiceUnit source, DiceUnit target)
+        {
+            return target != null && target.CanMergeFrom(source) &&
+                target.Data.TryGetFace(target.Pips + 1, out DiceFaceData nextFace) &&
+                CanPlaceBounds(target.transform.position, target, nextFace.sprite, target, source);
+        }
+
+        private bool CanPlaceBounds(Vector3 worldPosition, DiceUnit prefab, Sprite sprite,
+            DiceUnit ignoreFirst = null, DiceUnit ignoreSecond = null)
         {
             if (sceneCamera == null || prefab == null || topY <= bottomY)
                 return false;
@@ -88,8 +131,16 @@ namespace ProjectD.DicePlacement
                 lowerLeft.y < 0f || upperRight.y > 1f)
                 return false;
 
-            foreach (DiceUnit dice in DiceUnit.ActiveDice)
+            if (reservedDice != null && reservedDice != ignoreFirst && reservedDice != ignoreSecond &&
+                candidate.Overlaps(reservedBounds))
+                return false;
+
+            var diceList = DiceUnit.ActiveDice;
+            for (int i = 0; i < diceList.Count; i++)
             {
+                DiceUnit dice = diceList[i];
+                if (dice == ignoreFirst || dice == ignoreSecond)
+                    continue;
                 if (dice != null && dice.gameObject.activeInHierarchy &&
                     candidate.Overlaps(dice.GetPlacementBoundsAt(dice.transform.position)))
                     return false;
