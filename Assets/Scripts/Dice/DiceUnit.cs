@@ -1,8 +1,10 @@
 using System.Collections;
 using System.Collections.Generic;
 using DG.Tweening;
+using ProjectD.Combat;
 using ProjectD.Gameplay;
 using ProjectD.Monsters;
+using ProjectD.Shop;
 using UnityEngine;
 
 namespace ProjectD.DicePlacement
@@ -26,6 +28,7 @@ namespace ProjectD.DicePlacement
         [SerializeField, Min(0.01f)] private float deathDuration = 0.3f;
         [SerializeField] private SpriteRenderer body;
         [SerializeField] private DiceRangeIndicator rangeIndicator;
+        [SerializeField] private DiceHealthBar healthBar;
 
         private DiceGridCell occupiedCell;
         private Coroutine summonRoutine;
@@ -51,6 +54,10 @@ namespace ProjectD.DicePlacement
         private bool unitEnabled;
         private bool started;
         private bool dying;
+        private bool healthBarHovered;
+        private GameSession healthBarSession;
+        private float criticalChanceBonusPercentPoints;
+        private float criticalDamageBonusPercentPoints;
 
         public static IReadOnlyList<DiceUnit> ActiveDice => activeDice;
         public DiceData Data => data;
@@ -60,6 +67,8 @@ namespace ProjectD.DicePlacement
         public float AttackPower => hasFace ? CurrentStats.AttackPower : 0f;
         public float AttackSpeed => hasFace ? CurrentStats.AttackSpeed : 0f;
         public float AttackRange => hasFace ? CurrentStats.AttackRange : 0f;
+        public float CriticalChancePercent => hasFace ? CurrentStats.CriticalChancePercent : 0f;
+        public float CriticalDamagePercent => hasFace ? CurrentStats.CriticalDamagePercent : 0f;
         public float MaxHealth => hasFace ? CurrentStats.MaxHealth : 0f;
         public float Damage => AttackPower;
         public float Cooldown => AttackSpeed > 0f ? 1f / AttackSpeed : 0f;
@@ -74,6 +83,43 @@ namespace ProjectD.DicePlacement
         {
             if (rangeIndicator != null && rangeIndicator.gameObject.activeSelf != visible)
                 rangeIndicator.gameObject.SetActive(visible);
+        }
+
+        internal void SetHealthBarHovered(bool hovered)
+        {
+            if (healthBarHovered == hovered)
+                return;
+            healthBarHovered = hovered;
+            RefreshHealthBar();
+        }
+
+        private void BindHealthBarSession()
+        {
+            if (healthBar == null)
+                return;
+            GameSession current = GameSession.Active;
+            if (healthBarSession == current)
+                return;
+            if (healthBarSession != null)
+                healthBarSession.PhaseChanged -= OnHealthBarPhaseChanged;
+            healthBarSession = current;
+            if (healthBarSession != null)
+                healthBarSession.PhaseChanged += OnHealthBarPhaseChanged;
+        }
+
+        private void OnHealthBarPhaseChanged(BattlePhase phase) => RefreshHealthBar();
+
+        private void RefreshHealthBar()
+        {
+            if (healthBar == null)
+                return;
+            bool show = IsAlive && MaxHealth > 0f &&
+                (GameSession.IsPreparation ? healthBarHovered :
+                    GameSession.IsCombatRunning && (healthBarHovered || CurrentHealth < MaxHealth));
+            if (show)
+                healthBar.ShowHealth(CurrentHealth, MaxHealth);
+            else
+                healthBar.Hide();
         }
 
         public Rect GetPlacementBoundsAt(Vector3 worldPosition, Sprite faceSprite = null)
@@ -123,6 +169,9 @@ namespace ProjectD.DicePlacement
         private void OnEnable()
         {
             unitEnabled = true;
+            RefreshCriticalStats();
+            BindHealthBarSession();
+            RefreshHealthBar();
             if (!activeDice.Contains(this))
                 activeDice.Add(this);
             EnableAbility();
@@ -131,11 +180,19 @@ namespace ProjectD.DicePlacement
         private void Start()
         {
             started = true;
+            RefreshCriticalStats();
+            BindHealthBarSession();
+            RefreshHealthBar();
             ability?.Prewarm();
         }
 
         private void Update()
         {
+            if (healthBar != null && healthBarSession == null && GameSession.Active != null)
+            {
+                BindHealthBarSession();
+                RefreshHealthBar();
+            }
             if (!GameSession.IsCombatRunning || !IsCombatReady || summonRoutine != null ||
                 GameSession.CurrentCombatTime < nextAttackTime ||
                 ability == null || !ability.CanActivate)
@@ -176,6 +233,7 @@ namespace ProjectD.DicePlacement
             if (!SetFace(pips))
                 throw new System.InvalidOperationException("The selected dice face is invalid.");
             CurrentHealth = MaxHealth;
+            RefreshHealthBar();
             ConfigureAbility();
 
             if (summonRoutine != null)
@@ -198,12 +256,16 @@ namespace ProjectD.DicePlacement
             CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
             if (CurrentHealth <= 0f)
                 Die();
+            RefreshHealthBar();
         }
 
         public void RecoverFullHealth()
         {
             if (IsAlive)
+            {
                 CurrentHealth = MaxHealth;
+                RefreshHealthBar();
+            }
         }
 
         public bool CanMergeFrom(DiceUnit source)
@@ -224,6 +286,7 @@ namespace ProjectD.DicePlacement
             if (!SetFace(Pips + 1))
                 return false;
             CurrentHealth = MaxHealth;
+            RefreshHealthBar();
 
             // A consumed dice must stop participating in placement immediately.
             source.gameObject.SetActive(false);
@@ -269,17 +332,53 @@ namespace ProjectD.DicePlacement
                 });
         }
 
-        /// <summary>Changes only this dice's combat stats; shared SO data remains unchanged.</summary>
+        /// <summary>Changes this dice's combat stats without changing its SO. Critical stats use the bonus APIs.</summary>
         public bool SetCurrentStats(DiceCombatStats stats)
         {
             if (!hasFace || !stats.IsValid)
                 return false;
             CurrentStats = stats;
+            RefreshCriticalStats();
             CurrentHealth = Mathf.Min(CurrentHealth, stats.MaxHealth);
+            if (healthBarHovered)
+                SetRangeIndicatorVisible(AttackRange > 0f);
+            RefreshHealthBar();
             return true;
         }
 
         public void RestoreBaseStats() => SetCurrentStats(BaseStats);
+
+        /// <summary>Sets this dice's total local bonuses in percentage points, without changing its SO.</summary>
+        public bool SetCriticalBonuses(float chanceBonusPercentPoints, float damageBonusPercentPoints)
+        {
+            if (!IsFinite(chanceBonusPercentPoints) || !IsFinite(damageBonusPercentPoints))
+                return false;
+            criticalChanceBonusPercentPoints = chanceBonusPercentPoints;
+            criticalDamageBonusPercentPoints = damageBonusPercentPoints;
+            RefreshCriticalStats();
+            return true;
+        }
+
+        /// <summary>Captures attack values at launch. Resolve the snapshot separately for each monster hit.</summary>
+        public AttackSnapshot CreateAttackSnapshot() => CreateAttackSnapshot(AttackPower);
+
+        public AttackSnapshot CreateAttackSnapshot(float baseDamage) =>
+            new AttackSnapshot(baseDamage, CriticalChancePercent, CriticalDamagePercent);
+
+        internal void RefreshCriticalStats()
+        {
+            if (!hasFace)
+                return;
+            GameSession session = GameSession.Active;
+            double chance = (double)BaseStats.CriticalChancePercent + criticalChanceBonusPercentPoints +
+                (session != null ? session.GlobalCriticalChanceBonusPercentPoints : 0f);
+            double damage = (double)BaseStats.CriticalDamagePercent + criticalDamageBonusPercentPoints +
+                (session != null ? session.GlobalCriticalDamageBonusPercentPoints : 0f);
+            CurrentStats = CurrentStats.WithCritical((float)System.Math.Max(0d, System.Math.Min(100d, chance)),
+                (float)System.Math.Max(100d, System.Math.Min(float.MaxValue, damage)));
+        }
+
+        private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         private void Die()
         {
@@ -310,7 +409,12 @@ namespace ProjectD.DicePlacement
             Pips = pips;
             BaseStats = DiceCombatStats.FromFace(face);
             CurrentStats = BaseStats;
+            RefreshCriticalStats();
             body.sprite = face.sprite;
+            if (healthBar != null)
+                healthBar.Configure(body.sprite, visualRestToRoot);
+            if (healthBarHovered)
+                SetRangeIndicatorVisible(AttackRange > 0f);
             return true;
         }
 
@@ -461,6 +565,12 @@ namespace ProjectD.DicePlacement
         private void OnDisable()
         {
             SetRangeIndicatorVisible(false);
+            healthBarHovered = false;
+            if (healthBar != null)
+                healthBar.Hide();
+            if (healthBarSession != null)
+                healthBarSession.PhaseChanged -= OnHealthBarPhaseChanged;
+            healthBarSession = null;
             activeDice.Remove(this);
             DisableAbility();
             unitEnabled = false;

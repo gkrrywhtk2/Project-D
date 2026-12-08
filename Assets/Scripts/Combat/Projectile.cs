@@ -10,7 +10,7 @@ namespace ProjectD.Combat
         protected ProjectilePool pool;
         protected ProjectileData data;
         protected MonsterUnit target;
-        protected float damage;
+        protected AttackSnapshot attack;
         protected float elapsed;
         protected bool inFlight;
         private uint targetLifeVersion;
@@ -19,13 +19,13 @@ namespace ProjectD.Combat
         public MonsterUnit Target => target;
 
         internal virtual void Launch(ProjectilePool owner, ProjectileData projectileData, Vector3 origin,
-            MonsterUnit targetMonster, float shotDamage)
+            MonsterUnit targetMonster, AttackSnapshot shotAttack)
         {
             pool = owner;
             data = projectileData;
             target = targetMonster;
             targetLifeVersion = targetMonster.LifeVersion;
-            damage = shotDamage;
+            attack = shotAttack;
             elapsed = 0f;
             inFlight = true;
             transform.position = origin;
@@ -59,10 +59,12 @@ namespace ProjectD.Combat
             {
                 transform.position = destination;
                 MonsterUnit hitTarget = target;
-                float hitDamage = damage;
+                AttackSnapshot hitAttack = attack;
+                uint hitLifeVersion = targetLifeVersion;
                 ReturnToPool();
-                if (hitTarget != null && hitTarget.IsAlive && hitTarget.isActiveAndEnabled)
-                    hitTarget.TakeDamage(hitDamage);
+                if (hitTarget != null && hitTarget.IsAlive && hitTarget.isActiveAndEnabled &&
+                    hitTarget.LifeVersion == hitLifeVersion)
+                    hitTarget.TakeAttack(hitAttack);
                 return;
             }
 
@@ -81,7 +83,7 @@ namespace ProjectD.Combat
             data = null;
             target = null;
             targetLifeVersion = 0;
-            damage = 0f;
+            attack = default;
             elapsed = 0f;
             if (previousPool != null)
                 previousPool.Return(this, previousData);

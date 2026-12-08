@@ -58,10 +58,10 @@ namespace ProjectD.Combat
             }
         }
 
-        public bool TryLaunch(ProjectileData data, Vector3 origin, MonsterUnit target, float damage)
+        public bool TryLaunch(ProjectileData data, Vector3 origin, MonsterUnit target, AttackSnapshot attack)
         {
             if (data == null || data.Prefab == null || target == null ||
-                !target.IsAlive || !target.isActiveAndEnabled || damage < 0f)
+                !target.IsAlive || !target.isActiveAndEnabled || !attack.IsValid)
                 return false;
 
             Prewarm(data);
@@ -76,7 +76,7 @@ namespace ProjectD.Combat
             }
             ProjectileActiveCount++;
             PeakProjectileActiveCount = Mathf.Max(PeakProjectileActiveCount, ProjectileActiveCount);
-            projectile.Launch(this, data, origin, target, damage);
+            projectile.Launch(this, data, origin, target, attack);
             return true;
         }
 

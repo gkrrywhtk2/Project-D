@@ -26,6 +26,10 @@ namespace ProjectD.DicePlacement
         [Tooltip("Attacks per second. 1.00 is one attack per second.")]
         [Min(0.01f)] public float attackSpeed;
         [Min(0f)] public float attackRange;
+        [Tooltip("Critical chance in percent: 10 means 10%.")]
+        [Range(0f, 100f)] public float criticalChancePercent;
+        [Tooltip("Critical damage in percent of normal damage: 150 means 1.5x.")]
+        [Min(100f)] public float criticalDamagePercent;
         [HideInInspector] public float cooldown;
     }
 
@@ -39,7 +43,7 @@ namespace ProjectD.DicePlacement
         [SerializeField] private DiceTargetPriority targetPriority = DiceTargetPriority.First;
         [SerializeField, HideInInspector, Min(0f)] private float attackRange = 7.5f;
         [SerializeField, HideInInspector, Min(1f)] private float maxHealth = 3f;
-        [SerializeField] private DiceFaceData[] faces = new DiceFaceData[6];
+        [SerializeField] private DiceFaceData[] faces = CreateDefaultFaces();
         [SerializeField] private DiceAbilityData ability;
         [SerializeField, HideInInspector] private ProjectileData projectile;
         [SerializeField] private AudioClip attackSound;
@@ -88,7 +92,10 @@ namespace ProjectD.DicePlacement
 
                     if (resolved.sprite != null && resolved.maxHealth >= 1f &&
                         resolved.attackPower >= 0f && resolved.attackSpeed > 0f &&
-                        resolved.attackRange >= 0f)
+                        resolved.attackRange >= 0f &&
+                        IsFinite(resolved.criticalChancePercent) && resolved.criticalChancePercent >= 0f &&
+                        resolved.criticalChancePercent <= 100f && IsFinite(resolved.criticalDamagePercent) &&
+                        resolved.criticalDamagePercent >= 100f)
                     {
                         face = resolved;
                         return true;
@@ -100,19 +107,39 @@ namespace ProjectD.DicePlacement
             return false;
         }
 
-        public void OnBeforeSerialize()
+        private static DiceFaceData[] CreateDefaultFaces()
         {
-            if (dataVersion == 0)
-                dataVersion = 1;
+            var result = new DiceFaceData[6];
+            for (int i = 0; i < result.Length; i++)
+            {
+                result[i].pips = i + 1;
+                result[i].criticalChancePercent = 10f;
+                result[i].criticalDamagePercent = 150f;
+            }
+            return result;
         }
 
-        public void OnAfterDeserialize()
+        private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+        public void OnBeforeSerialize() => MigrateSerializedData();
+
+        public void OnAfterDeserialize() => MigrateSerializedData();
+
+        private void MigrateSerializedData()
         {
-            if (dataVersion != 0)
+            if (dataVersion >= 2)
                 return;
-            if (Enum.TryParse(grade, true, out ShopRarity legacyRarity))
+            if (dataVersion == 0 && Enum.TryParse(grade, true, out ShopRarity legacyRarity))
                 rarity = legacyRarity;
-            dataVersion = 1;
+            if (faces != null)
+            {
+                for (int i = 0; i < faces.Length; i++)
+                {
+                    faces[i].criticalChancePercent = 10f;
+                    faces[i].criticalDamagePercent = 150f;
+                }
+            }
+            dataVersion = 2;
         }
     }
 }

@@ -49,7 +49,7 @@ namespace ProjectD.DicePlacement
             for (int i = 0; i < dice.Count; i++)
             {
                 DiceUnit candidate = dice[i];
-                if (candidate != null && candidate.IsAlive && candidate.AttackRange > 0f &&
+                if (candidate != null && candidate.IsAlive &&
                     candidate.GetPlacementBoundsAt(candidate.transform.position).Contains(worldPosition))
                 {
                     found = candidate;
@@ -64,10 +64,16 @@ namespace ProjectD.DicePlacement
             if (hoveredDice == dice)
                 return;
             if (hoveredDice != null)
+            {
                 hoveredDice.SetRangeIndicatorVisible(false);
+                hoveredDice.SetHealthBarHovered(false);
+            }
             hoveredDice = dice;
             if (hoveredDice != null)
-                hoveredDice.SetRangeIndicatorVisible(true);
+            {
+                hoveredDice.SetRangeIndicatorVisible(hoveredDice.AttackRange > 0f);
+                hoveredDice.SetHealthBarHovered(true);
+            }
         }
 
         private void OnDisable() => SetHoveredDice(null);

@@ -15,7 +15,7 @@ MonoBehaviour:
   diceName: Bomb Dice
   grade: Rare
   rarity: 2
-  dataVersion: 1
+  dataVersion: 2
   targetPriority: 0
   attackRange: 7.5
   maxHealth: 3
@@ -26,6 +26,8 @@ MonoBehaviour:
     attackPower: 12
     attackSpeed: 0.5
     attackRange: 7.5
+    criticalChancePercent: 10
+    criticalDamagePercent: 150
     cooldown: 0
   - pips: 2
     sprite: {fileID: 21300000, guid: 2cd76df4d7c2d42598f356c33948ea19, type: 3}
@@ -33,6 +35,8 @@ MonoBehaviour:
     attackPower: 24
     attackSpeed: 0.55
     attackRange: 7.5
+    criticalChancePercent: 10
+    criticalDamagePercent: 150
     cooldown: 0
   - pips: 3
     sprite: {fileID: 21300000, guid: b783304c589f44913ae6a572a4aa5258, type: 3}
@@ -40,6 +44,8 @@ MonoBehaviour:
     attackPower: 36
     attackSpeed: 0.6
     attackRange: 7.5
+    criticalChancePercent: 10
+    criticalDamagePercent: 150
     cooldown: 0
   - pips: 4
     sprite: {fileID: 21300000, guid: db861d9d141d348328d5e83ef3efc359, type: 3}
@@ -47,6 +53,8 @@ MonoBehaviour:
     attackPower: 48
     attackSpeed: 0.65
     attackRange: 7.5
+    criticalChancePercent: 10
+    criticalDamagePercent: 150
     cooldown: 0
   - pips: 5
     sprite: {fileID: 21300000, guid: 278619c00ca7445f98f189154a269be5, type: 3}
@@ -54,6 +62,8 @@ MonoBehaviour:
     attackPower: 60
     attackSpeed: 0.7
     attackRange: 7.5
+    criticalChancePercent: 10
+    criticalDamagePercent: 150
     cooldown: 0
   - pips: 6
     sprite: {fileID: 21300000, guid: d9ab6d290b901426ea9d7b0868da4dac, type: 3}
@@ -61,6 +71,8 @@ MonoBehaviour:
     attackPower: 72
     attackSpeed: 0.75
     attackRange: 7.5
+    criticalChancePercent: 10
+    criticalDamagePercent: 150
     cooldown: 0
   ability: {fileID: 11400000, guid: 9bd3c7ff143749eaaa3572ad140abd8f, type: 2}
   projectile: {fileID: 11400000, guid: 42532127ff72040ff939084091693727, type: 2}

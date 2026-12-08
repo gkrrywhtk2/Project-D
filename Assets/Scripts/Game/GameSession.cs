@@ -25,6 +25,8 @@ namespace ProjectD.Gameplay
         public int Experience { get; private set; }
         public int Wave { get; private set; }
         public BattlePhase Phase { get; private set; }
+        public float GlobalCriticalChanceBonusPercentPoints { get; private set; }
+        public float GlobalCriticalDamageBonusPercentPoints { get; private set; }
 
         public event Action EconomyChanged;
         public event Action<BattlePhase> PhaseChanged;
@@ -73,6 +75,21 @@ namespace ProjectD.Gameplay
                 return false;
             Gold -= amount;
             EconomyChanged?.Invoke();
+            return true;
+        }
+
+        /// <summary>Sets the match-wide total critical bonuses for current and future dice.</summary>
+        public bool SetGlobalCriticalBonuses(float chanceBonusPercentPoints, float damageBonusPercentPoints)
+        {
+            if (!initialized || float.IsNaN(chanceBonusPercentPoints) || float.IsInfinity(chanceBonusPercentPoints) ||
+                float.IsNaN(damageBonusPercentPoints) || float.IsInfinity(damageBonusPercentPoints))
+                return false;
+            GlobalCriticalChanceBonusPercentPoints = chanceBonusPercentPoints;
+            GlobalCriticalDamageBonusPercentPoints = damageBonusPercentPoints;
+            var dice = DiceUnit.ActiveDice;
+            for (int i = 0; i < dice.Count; i++)
+                if (dice[i] != null)
+                    dice[i].RefreshCriticalStats();
             return true;
         }
 

@@ -33,6 +33,6 @@ namespace ProjectD.DicePlacement
 
         public override bool TryActivate(MonsterUnit target) =>
             CanActivate && target != null &&
-            ProjectilePool.Instance.TryLaunch(projectile, Owner.transform.position, target, Owner.AttackPower);
+            ProjectilePool.Instance.TryLaunch(projectile, Owner.transform.position, target, Owner.CreateAttackSnapshot());
     }
 }

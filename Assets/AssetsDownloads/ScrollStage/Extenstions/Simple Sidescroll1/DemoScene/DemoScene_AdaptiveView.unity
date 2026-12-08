@@ -569,13 +569,29 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4103467879217719303, guid: 7bc37ee078adb4d32a24554af8a92e68, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 49796781}
   m_SourcePrefab: {fileID: 100100000, guid: 7bc37ee078adb4d32a24554af8a92e68, type: 3}
 --- !u!1 &49796778 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 4103467879217719303, guid: 7bc37ee078adb4d32a24554af8a92e68, type: 3}
   m_PrefabInstance: {fileID: 49796777}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &49796781
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 49796778}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8fde185b0667b4f7d81fb6aab0121da2, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectD.Monsters.MonsterDepthMapBackground
+  highestBackgroundOrder: -9
 --- !u!1 &73106464
 GameObject:
   m_ObjectHideFlags: 0
@@ -2019,7 +2035,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5d0fe935cdb1d48e0ad3c9049b701250, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectD.DicePlacement.DiceRangeHover
   battleArea: {fileID: 313838439}
   shop: {fileID: 2140613878}
@@ -2049,7 +2065,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9eb5947c47624490d963c0077896a084, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectD.DicePlacement.DiceDragController
   battleArea: {fileID: 313838439}
   shop: {fileID: 2140613878}
@@ -5206,6 +5222,83 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1412215189}
   m_CullTransparentMesh: 1
+--- !u!1 &1425165219
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1425165222}
+  - component: {fileID: 1425165221}
+  - component: {fileID: 1425165220}
+  m_Layer: 0
+  m_Name: DamagesTexts
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1425165220
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1425165219}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c81ef09bbd424ba88e784f74378550c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectD.Combat.DamageTextPool
+  prefab: {fileID: 8872564749205079128, guid: a2f6bad55ec3e402c8d2230316590866, type: 3}
+  initialCapacity: 32
+  maxRetained: 128
+  heightOffset: 0.3
+  horizontalSpacing: 0.15
+--- !u!223 &1425165221
+Canvas:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1425165219}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_RenderMode: 2
+  m_Camera: {fileID: 1843222494}
+  m_PlaneDistance: 100
+  m_PixelPerfect: 0
+  m_ReceivesEvents: 1
+  m_OverrideSorting: 0
+  m_OverridePixelPerfect: 0
+  m_SortingBucketNormalizedSize: 0
+  m_VertexColorAlwaysGammaSpace: 0
+  m_AdditionalShaderChannelsFlag: 0
+  m_UpdateRectTransformForStandalone: 0
+  m_SortingLayerID: 0
+  m_SortingOrder: 100
+  m_TargetDisplay: 0
+--- !u!224 &1425165222
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1425165219}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.01, y: 0.01, z: 0.01}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 1920, y: 1080}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1479600427
 GameObject:
   m_ObjectHideFlags: 0
@@ -5786,6 +5879,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6859947487860171868, guid: 98aa1099a03998a459993b2dd6ca19a4, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -6099,6 +6196,10 @@ PrefabInstance:
     - target: {fileID: 1973597601909882925, guid: 3e2446be0e9054b638f74854257c0396, type: 3}
       propertyPath: m_Name
       value: Bud_Fire
+      objectReference: {fileID: 0}
+    - target: {fileID: 1973597601909882925, guid: 3e2446be0e9054b638f74854257c0396, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3937663592458889603, guid: 3e2446be0e9054b638f74854257c0396, type: 3}
       propertyPath: m_LocalScale.x
@@ -8706,6 +8807,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: DiceUnit
       objectReference: {fileID: 0}
+    - target: {fileID: 3342425717071713809, guid: 8a00412f73e1f473aaa79c8942e1f504, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8619073152200279231, guid: 8a00412f73e1f473aaa79c8942e1f504, type: 3}
       propertyPath: m_LocalPosition.x
       value: -7.5943174
@@ -9123,3 +9228,4 @@ SceneRoots:
   - {fileID: 313838440}
   - {fileID: 974922550}
   - {fileID: 466036790}
+  - {fileID: 1425165222}

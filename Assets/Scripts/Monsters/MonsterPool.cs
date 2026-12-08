@@ -64,7 +64,7 @@ namespace ProjectD.Monsters
             out MonsterUnit monster)
         {
             monster = null;
-            if (data == null || data.Prefab == null)
+            if (!isActiveAndEnabled || data == null || data.Prefab == null)
                 return false;
 
             Prewarm(data);
@@ -84,6 +84,9 @@ namespace ProjectD.Monsters
             }
 
             Transform monsterTransform = monster.transform;
+            // A scene-placed monster may have been returned from OnDisable, where reparenting is unsafe.
+            if (monsterTransform.parent != transform)
+                monsterTransform.SetParent(transform, false);
             monsterTransform.SetPositionAndRotation(position, rotation);
             monsterTransform.localScale = scale;
             MonsterUnit.InvalidateDefenseSync();
@@ -94,6 +97,7 @@ namespace ProjectD.Monsters
                 return false;
             }
 
+            monster.enabled = true;
             monster.AttachPool(this, false);
             ActiveCount++;
             PeakActiveCount = Mathf.Max(PeakActiveCount, ActiveCount);
@@ -101,7 +105,11 @@ namespace ProjectD.Monsters
             return true;
         }
 
-        public void Return(MonsterUnit monster)
+        public void Return(MonsterUnit monster) => ReturnInternal(monster, true);
+
+        internal void ReturnFromDisable(MonsterUnit monster) => ReturnInternal(monster, false);
+
+        private void ReturnInternal(MonsterUnit monster, bool canReparent)
         {
             if (monster == null || !monster.BelongsToPool(this) || monster.IsInPool)
                 return;
@@ -109,8 +117,10 @@ namespace ProjectD.Monsters
             MonsterData data = monster.Data;
             monster.AttachPool(this, true);
             ActiveCount = Mathf.Max(0, ActiveCount - 1);
-            monster.gameObject.SetActive(false);
-            monster.transform.SetParent(transform, true);
+            if (monster.gameObject.activeSelf)
+                monster.gameObject.SetActive(false);
+            if (canReparent && monster.transform.parent != transform)
+                monster.transform.SetParent(transform, true);
             if (data == null || !available.TryGetValue(data, out Stack<MonsterUnit> stack) ||
                 stack.Count >= data.MaxRetained)
             {

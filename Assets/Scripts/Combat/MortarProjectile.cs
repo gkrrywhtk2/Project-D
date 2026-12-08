@@ -14,12 +14,12 @@ namespace ProjectD.Combat
         private MortarProjectileData mortarData;
 
         internal override void Launch(ProjectilePool owner, ProjectileData projectileData, Vector3 origin,
-            MonsterUnit targetMonster, float shotDamage)
+            MonsterUnit targetMonster, AttackSnapshot shotAttack)
         {
             mortarData = projectileData as MortarProjectileData;
             launchPosition = origin;
             landingPosition = targetMonster.AimPosition;
-            base.Launch(owner, projectileData, origin, targetMonster, shotDamage);
+            base.Launch(owner, projectileData, origin, targetMonster, shotAttack);
         }
 
         protected override void Update()
@@ -56,7 +56,7 @@ namespace ProjectD.Combat
                 if (overlap == null || !overlap.TryGetComponent(out MonsterHitbox hitbox) ||
                     !hitbox.IsDamageable || !damagedMonsters.Add(hitbox.Owner))
                     continue;
-                hitbox.TakeDamage(damage);
+                hitbox.TakeAttack(attack);
             }
             pool.PlayImpact(mortarData, landingPosition, blastRadius);
             overlaps.Clear();

@@ -1,3 +1,4 @@
+using ProjectD.Combat;
 using UnityEngine;
 
 namespace ProjectD.Monsters
@@ -18,5 +19,8 @@ namespace ProjectD.Monsters
             if (IsDamageable)
                 Owner.TakeDamage(amount);
         }
+
+        public DamageResult TakeAttack(AttackSnapshot attack) =>
+            IsDamageable ? Owner.TakeAttack(attack) : default;
     }
 }
